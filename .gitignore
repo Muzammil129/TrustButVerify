@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project data and outputs
+data/
+answer_key/
+runs/
+*.parquet
+_delta_log/
+spark-warehouse/
+
+# Keys and local config
+*.pem
+config.py
