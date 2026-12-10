@@ -1,10 +1,18 @@
 # Trust but Verify
 
-**Can AI-written data code be trusted to keep the correct payment records, and when it is correct, does it perform better than an engineer's hand-tuned code?**
+## Evaluating LLM-written code for a specific data workload
 
 **▶ [Interactive walkthrough](https://claude.ai/artifact/DhVk5zM95yYiLKqD9RDXfj)** · about 4 minutes, no setup: the problem, the harness, which check caught which failure, and the results.
 
-This repository holds the evaluation harness from my MSc Major Research Project (Big Data Analytics, Trent University). Three large language models wrote PySpark / Delta Lake code for two everyday payments-pipeline jobs. Every attempt ran in a sandbox and was checked against a hidden answer key, standard data checks, unit tests and a separate AI auditor. The best attempts were then timed against hand-tuned code at 15 million and 50 million rows.
+General coding benchmarks score models on small, self-contained functions. A data team needs to know something narrower: will a model write correct, fast code for *their* workload, with their data shapes, their business rules and their scale? A high benchmark score doesn't answer that. This project builds a workload-specific evaluation harness. It gives a model a real pipeline job, runs every attempt in a sandbox, checks the output against a hidden answer key, and times the best code against an engineer's hand-tuned version at production scale.
+
+This repository holds the harness from my MSc Major Research Project (Big Data Analytics, Trent University). Three large language models wrote PySpark / Delta Lake code. Every attempt was checked against a hidden answer key, standard data checks, unit tests and a separate AI auditor. The best attempts were then timed against hand-tuned code at 15 million and 50 million rows.
+
+## The workload: payment transactions
+
+The harness was built and tested on one workload: a payments pipeline handling ISO 20022-style payment messages in Spark / Delta Lake.
+
+**Can AI-written code be trusted to keep the correct payment records, and when it is correct, does it perform better than an engineer's hand-tuned code?**
 
 ## Results at a glance
 
