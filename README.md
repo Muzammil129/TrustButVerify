@@ -1,2 +1,2 @@
-# TrustButVerify
-Eval harness that tests AI-written PySpark/Delta code against a hidden answer key, unit tests and an LLM auditor, and benchmarks it against hand-tuned Spark code.
+# Mobile-gaming-company-churn-and-clv-analysis
+Understanding Churn propensity and Customer lifetime value for a mobile gaming company project utilizing Diff and Diff and Logistic Regression modeling

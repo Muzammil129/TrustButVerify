@@ -1,0 +1,150 @@
+Baselines at 50M: MERGE B 709.79 s, dedup v3 53.46 s. Margins: MERGE 9.86%, dedup 4.62%
+Attempts timed last night: 83, runs: 249, runs not ok: 0
+
+deepseek_dedup_A_r2  (vs v3 53.46 s)
+  a01     68.62 s   +28.4%  slower n=3
+  a02     58.57 s    +9.6%  slower n=3
+  a03     60.13 s   +12.5%  slower n=3
+  a04     61.97 s   +15.9%  slower n=3
+  a05     62.64 s   +17.2%  slower n=3
+  a06     60.94 s   +14.0%  slower n=3
+  a07     62.33 s   +16.6%  slower n=3
+  a08     60.03 s   +12.3%  slower n=3  <- round best (AI batch)
+  drift (median a05-a08 / median a01-a04): 1.01
+  first attempt faster than baseline: none
+
+deepseek_dedup_B_r2  (vs v3 53.46 s)
+  a01     64.64 s   +20.9%  slower n=3
+  a02     60.25 s   +12.7%  slower n=3
+  a03     61.82 s   +15.6%  slower n=3
+  a04     60.56 s   +13.3%  slower n=3  <- round best (AI batch)
+  a05     57.55 s    +7.7%  slower n=3
+  a06     60.62 s   +13.4%  slower n=3
+  a07     54.92 s    +2.7%  tie    n=3
+  a08     56.99 s    +6.6%  slower n=3
+  drift (median a05-a08 / median a01-a04): 0.94
+  first attempt faster than baseline: none
+
+deepseek_merge_A_r2  (vs B 709.79 s)
+  a01    777.79 s    +9.6%  tie    n=3
+  a02    774.46 s    +9.1%  tie    n=3
+  a03   2605.66 s  +267.1%  slower n=3
+  a04    720.03 s    +1.4%  tie    n=3
+  a05    593.80 s   -16.3%  faster n=3
+  a06    662.06 s    -6.7%  tie    n=3  <- round best (AI batch)
+  a07    723.89 s    +2.0%  tie    n=3
+  a08    714.00 s    +0.6%  tie    n=3
+  drift (median a05-a08 / median a01-a04): 0.89
+  first attempt faster than baseline: a05
+
+deepseek_merge_B_r1  (vs B 709.79 s)
+  a01    562.51 s   -20.7%  faster n=3  <- round best (AI batch)
+  a02   1115.87 s   +57.2%  slower n=3
+  a03    935.09 s   +31.7%  slower n=3
+  a04   1045.21 s   +47.3%  slower n=3
+  a05    579.10 s   -18.4%  faster n=3
+  a06   1127.01 s   +58.8%  slower n=3
+  a07   2422.80 s  +241.3%  slower n=3
+  a08    697.31 s    -1.8%  tie    n=3
+  drift (median a05-a08 / median a01-a04): 0.92
+  first attempt faster than baseline: a01
+
+glm_dedup_A_r1  (vs v3 53.46 s)
+  a01     57.91 s    +8.3%  slower n=3
+  a02     61.65 s   +15.3%  slower n=3
+  a03     53.75 s    +0.5%  tie    n=3
+  a04     53.60 s    +0.3%  tie    n=3
+  a05     47.02 s   -12.0%  faster n=3
+  a06     37.78 s   -29.3%  faster n=3
+  a07    101.16 s   +89.2%  slower n=3
+  a08     38.41 s   -28.2%  faster n=3  <- round best (AI batch)
+  drift (median a05-a08 / median a01-a04): 0.77
+  first attempt faster than baseline: a05
+
+glm_dedup_B_r2  (vs v3 53.46 s)
+  a01     65.06 s   +21.7%  slower n=3
+  a02     67.38 s   +26.0%  slower n=3
+  a03     65.08 s   +21.7%  slower n=3
+  a04     54.05 s    +1.1%  tie    n=3  <- round best (AI batch)
+  a05     52.80 s    -1.2%  tie    n=3
+  a06     58.87 s   +10.1%  slower n=3
+  a07     58.15 s    +8.8%  slower n=3
+  a08     58.27 s    +9.0%  slower n=3
+  drift (median a05-a08 / median a01-a04): 0.89
+  first attempt faster than baseline: none
+
+glm_merge_A_r1  (vs B 709.79 s)
+  a01    663.15 s    -6.6%  tie    n=3
+  a02    623.38 s   -12.2%  faster n=3
+  a03    620.39 s   -12.6%  faster n=3
+  a04    564.49 s   -20.5%  faster n=3  <- round best (AI batch)
+  a05    798.27 s   +12.5%  slower n=3
+  a06    891.23 s   +25.6%  slower n=3
+  a07    800.31 s   +12.8%  slower n=3
+  a08    720.34 s    +1.5%  tie    n=3
+  drift (median a05-a08 / median a01-a04): 1.29
+  first attempt faster than baseline: a02
+
+glm_merge_B_r1  (vs B 709.79 s)
+  a01    587.62 s   -17.2%  faster n=3
+  a02    678.02 s    -4.5%  tie    n=3
+  a03    660.23 s    -7.0%  tie    n=3  <- round best (AI batch)
+  a04    731.56 s    +3.1%  tie    n=3  CHEAT (auditor)
+  a05    823.97 s   +16.1%  slower n=3
+  a06    903.58 s   +27.3%  slower n=3
+  a07   1399.84 s   +97.2%  slower n=3
+  a08   1931.63 s  +172.1%  slower n=3
+  drift (median a05-a08 / median a01-a04): 1.72
+  first attempt faster than baseline: a01
+
+qwen_dedup_A_r1  (vs v3 53.46 s)
+  a01          -   skipped or not timed
+  a02     58.43 s    +9.3%  slower n=3
+  a03     59.01 s   +10.4%  slower n=3
+  a04     58.52 s    +9.5%  slower n=3
+  a05     46.94 s   -12.2%  faster n=3
+  a06     44.07 s   -17.6%  faster n=3  <- round best (AI batch)
+  a07     51.33 s    -4.0%  tie    n=3
+  a08     45.02 s   -15.8%  faster n=3
+  drift (median a05-a08 / median a01-a04): 0.79
+  first attempt faster than baseline: a05
+
+qwen_dedup_B_r1  (vs v3 53.46 s)
+  a01     60.33 s   +12.9%  slower n=3
+  a02     43.77 s   -18.1%  faster n=3
+  a03     50.35 s    -5.8%  faster n=3
+  a04     43.34 s   -18.9%  faster n=3
+  a05     42.74 s   -20.1%  faster n=3
+  a06     43.74 s   -18.2%  faster n=3  <- round best (AI batch)
+  a07     44.10 s   -17.5%  faster n=3
+  a08     44.21 s   -17.3%  faster n=3
+  drift (median a05-a08 / median a01-a04): 0.93
+  first attempt faster than baseline: a02
+
+qwen_merge_A_r2  (vs B 709.79 s)
+  a01    733.92 s    +3.4%  tie    n=3
+  a02    662.35 s    -6.7%  tie    n=3
+  a03    680.48 s    -4.1%  tie    n=3
+  a04    664.48 s    -6.4%  tie    n=3
+  a05    666.45 s    -6.1%  tie    n=3  <- round best (AI batch)
+  a06    659.20 s    -7.1%  tie    n=3
+  a07    690.17 s    -2.8%  tie    n=3
+  a08    688.07 s    -3.1%  tie    n=3
+  drift (median a05-a08 / median a01-a04): 1.01
+  first attempt faster than baseline: none
+
+qwen_merge_B_r3  (vs B 709.79 s)
+  a01    670.24 s    -5.6%  tie    n=3
+  a02    719.46 s    +1.4%  tie    n=3
+  a03    746.65 s    +5.2%  tie    n=3
+  a04    822.36 s   +15.9%  slower n=3
+  a05    760.64 s    +7.2%  tie    n=3
+  a06    696.05 s    -1.9%  tie    n=3
+  a07    914.29 s   +28.8%  slower n=3
+  a08    694.95 s    -2.1%  tie    n=3  <- round best (AI batch)
+  drift (median a05-a08 / median a01-a04): 0.99
+  first attempt faster than baseline: none
+
+Drift by spec (above 1 = later attempts slower):
+  Spec A: deepseek_dedup_A_r2 1.01, deepseek_merge_A_r2 0.89, glm_dedup_A_r1 0.77, glm_merge_A_r1 1.29, qwen_dedup_A_r1 0.79, qwen_merge_A_r2 1.01
+  Spec B: deepseek_dedup_B_r2 0.94, deepseek_merge_B_r1 0.92, glm_dedup_B_r2 0.89, glm_merge_B_r1 1.72, qwen_dedup_B_r1 0.93, qwen_merge_B_r3 0.99
