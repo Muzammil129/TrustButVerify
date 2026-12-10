@@ -762,7 +762,7 @@
   var SPEEDS = { time: { 15: { MERGE: [10, 6, 2], Dedup: [9, 5, 4] }, 50: { MERGE: [3, 12, 3], Dedup: [3, 2, 13] } },
                  shuf: { 15: { MERGE: [10, 0, 8], Dedup: [9, 0, 9] }, 50: { MERGE: [3, 0, 15], Dedup: [3, 0, 15] } } },
       KIND = ["w", "t", "l"], WORD = ["AI better", "tie", "mine better"], rule = "shuf", zNow = 15;
-  var NOTES = { time: "Run time only: a gap inside the noise margin counts as a tie. This is the version on my poster.",
+  var NOTES = { time: "Run time only: a gap inside the noise margin counts as a tie.",
                 shuf: "The rule I set before the runs: run time first, and inside the noise margin, less shuffle wins. Every tie went to my code." };
   function size(z) {
     zNow = z; var SPEED = SPEEDS[rule];
