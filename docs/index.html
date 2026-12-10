@@ -1,0 +1,820 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Trust but Verify</title>
+<meta name="description" content="Can AI-written data code be trusted? An interactive walkthrough of an MSc project that tested three LLMs on a payments pipeline: sandboxed runs, a hidden answer key, an AI auditor, and timing against hand-tuned code.">
+<meta property="og:title" content="Trust but Verify: can AI-written data code be trusted?">
+<meta property="og:description" content="A 4-minute interactive walkthrough of an MSc research project testing AI-written Spark code on a payments pipeline.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://muzammil129.github.io/TrustButVerify/">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Stardos+Stencil:wght@700&display=swap">
+<style>
+  /* Layout: one wide schematic that reads left to right (write -> run sealed -> judge -> audit -> time), a caption card under it, step chips above. */
+  :root {
+    --bg: #eef1ee; --panel: #fbfcfb; --ink: #17212c; --muted: #5a6673; --line: #aab4ba; --faint: #dfe5e3;
+    --accent: #c8441a; --accent-soft: #fbe6dc; --trust: #0c6b66; --trust-soft: #dcefec; --seal: #7a5a12; --seal-soft: #f6eed8;
+    --display: "Archivo", "Arial Narrow", Arial, sans-serif; --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #121a23; --panel: #19232e; --ink: #e6ecf0; --muted: #93a1ad; --line: #4d5c69; --faint: #26323e;
+    --accent: #ff9655; --accent-soft: #3a2619; --trust: #62cfc4; --trust-soft: #16332f; --seal: #e2bd62; --seal-soft: #2f2915; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #121a23; --panel: #19232e; --ink: #e6ecf0; --muted: #93a1ad; --line: #4d5c69; --faint: #26323e;
+    --accent: #ff9655; --accent-soft: #3a2619; --trust: #62cfc4; --trust-soft: #16332f; --seal: #e2bd62; --seal-soft: #2f2915; color-scheme: dark }
+  * { box-sizing: border-box }
+  body { background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--body); padding-block: 28px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+  .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px }
+  header { display: flex; flex-direction: column; gap: 6px }
+  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent) }
+  h1 { font: 700 clamp(26px, 4vw, 40px)/1.08 var(--display); font-stretch: 112%; margin: 0; text-wrap: balance; letter-spacing: -.01em }
+  .lede { margin: 0; max-width: 68ch; color: var(--muted); font-size: 17px }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px }
+  .chip { font: 500 12.5px/1 var(--mono); padding: 8px 11px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 3px; cursor: pointer }
+  .chip:hover { color: var(--ink); border-color: var(--ink) }
+  .chip[aria-current="step"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+  .chip:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 4px }
+  .scroll { overflow-x: auto }
+  svg { display: block; width: 100%; min-width: 880px; height: auto; font-family: var(--body) }
+  /* --- drawing --- */
+  .zone { fill: none; stroke: var(--line); stroke-width: 1.5 }
+  .zone.seal { stroke: var(--seal); stroke-width: 2.5; stroke-dasharray: 9 6; fill: var(--seal-soft) }
+  .zone.loop { fill: var(--faint) }
+  .zlabel { font: 600 11px var(--mono); letter-spacing: .12em; fill: var(--muted) }
+  .zlabel.seal { fill: var(--seal) }
+  .box { fill: var(--panel); stroke: var(--ink); stroke-width: 1.6 }
+  .judge .box { stroke: var(--trust); fill: var(--trust-soft) }
+  .nt { font: 700 15px var(--display); fill: var(--ink) }
+  .ns { font: 400 11.5px var(--mono); fill: var(--muted) }
+  .row { fill: var(--panel); stroke: var(--trust); stroke-width: 1 }
+  .rt { font: 500 11.5px var(--mono); fill: var(--ink) }
+  .edge { fill: none; stroke: var(--ink); stroke-width: 1.6 }
+  .elabel { font: 500 11px var(--mono); fill: var(--muted) }
+  .elbg { fill: var(--panel) }
+  .head { fill: var(--ink) }
+  .n, .e, .z { transition: opacity .35s ease }
+  .n { cursor: pointer }
+  .dim { opacity: .2 }
+  .on .box { stroke: var(--accent); stroke-width: 2.6; fill: var(--accent-soft) }
+  .on .nt { fill: var(--ink) }
+  .e.on .edge { stroke: var(--accent); stroke-width: 2.4 }
+  .e.on .head { fill: var(--accent) }
+  .e.on .elabel { fill: var(--accent) }
+  .z.on .zone.seal { stroke-width: 3.4 }
+  .packet { fill: var(--accent); stroke: var(--panel); stroke-width: 2 }
+  .lock { fill: none; stroke: var(--trust); stroke-width: 1.8 }
+  /* --- caption --- */
+  .cap { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0; border-top: 1px solid var(--line) }
+  .cap > div { padding: 18px 22px; min-width: 0 }
+  .cap .why { border-left: 1px solid var(--line) }
+  .count { font: 500 12px/1 var(--mono); letter-spacing: .1em; color: var(--muted); text-transform: uppercase }
+  .cap h2 { font: 700 23px/1.15 var(--display); font-stretch: 108%; margin: 8px 0 6px; text-wrap: balance }
+  .cap p { margin: 0; max-width: 62ch }
+  .why .count { color: var(--trust) }
+  .why p { margin-top: 8px; color: var(--ink) }
+  .why p.none { color: var(--muted) }
+  .ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+  .btn { font: 600 14px/1 var(--body); padding: 10px 16px; border: 1px solid var(--ink); background: transparent; color: var(--ink); border-radius: 3px; cursor: pointer }
+  .btn.pri { background: var(--ink); color: var(--bg) }
+  .btn:disabled { opacity: .35; cursor: default }
+  .hint { font: 400 12.5px var(--mono); color: var(--muted); margin-left: auto }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; font: 400 12.5px var(--mono); color: var(--muted) }
+  .legend span { display: inline-flex; align-items: center; gap: 7px }
+  .sw { width: 22px; height: 12px; border: 1.6px solid var(--ink); background: var(--panel); display: inline-block }
+  .sw.j { border-color: var(--trust); background: var(--trust-soft) }
+  .sw.s { border: 2px dashed var(--seal); background: var(--seal-soft) }
+  @media (max-width: 720px) { .cap { grid-template-columns: 1fr } .cap .why { border-left: 0; border-top: 1px solid var(--line) } .hint { display: none } }
+  @media (prefers-reduced-motion: reduce) { .n, .e, .z { transition: none } }
+  .swipe { display: none; font: 400 12.5px var(--mono); color: var(--muted); width: 100% }
+  @media (max-width: 880px) { .swipe { display: block } }
+
+  /* ---- the tour around the diagram ---- */
+  body { padding-block: 0 }
+  .tour { max-width: 1180px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; gap: 22px; padding-block: 20px 28px }
+  .top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap }
+  .brand { font: 700 15px/1 var(--display); font-stretch: 112%; letter-spacing: .01em }
+  .prog { display: flex; gap: 5px; flex: 1 1 200px; min-width: 140px }
+  .prog button { flex: 1; height: 14px; padding: 5px 0; border: 0; background: none; cursor: pointer }
+  .prog button i { display: block; height: 4px; background: var(--line); border-radius: 2px }
+  .prog button.done i { background: var(--muted) } .prog button.at i { background: var(--accent) }
+  .prog button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  .where { font: 500 12px/1 var(--mono); letter-spacing: .08em; color: var(--muted) }
+  .scr { display: flex; flex-direction: column; gap: 20px; animation: in .35s ease-out }
+  @keyframes in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+  .scr h1 { max-width: 24ch } .scr h1.wide { max-width: 30ch }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 34px; align-items: start }
+  .cols > * { min-width: 0 }
+  .prose { display: flex; flex-direction: column; gap: 12px; max-width: 62ch } .prose p { margin: 0 }
+  .note { font: 400 12.5px/1.4 var(--mono); color: var(--muted) }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0 }
+  .panel h3 { font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 }
+  code, .mono { font-family: var(--mono); font-size: .92em }
+  /* messages table */
+  .tscroll { overflow-x: auto }
+  table.msgs { border-collapse: collapse; width: 100%; font: 400 14px/1.3 var(--mono); font-variant-numeric: tabular-nums }
+  .msgs th { text-align: left; font-weight: 500; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line) }
+  .msgs td { padding: 10px; border-bottom: 1px solid var(--faint); white-space: nowrap }
+  .msgs tbody tr { cursor: pointer } .msgs tbody tr:hover td { background: var(--faint) }
+  .msgs tr.you td { background: var(--faint) } .msgs tr.you td:first-child { box-shadow: inset 3px 0 0 var(--ink) }
+  .msgs .tag { font-size: 11px; color: var(--muted) } .msgs td:last-child { white-space: normal; min-width: 150px }
+  .pill { display: inline-block; font: 600 10.5px/1 var(--mono); letter-spacing: .06em; padding: 4px 6px; border-radius: 2px; margin-left: 4px; border: 1px solid }
+  .pill.a { color: var(--accent); border-color: var(--accent); background: var(--accent-soft) } .pill.b { color: var(--trust); border-color: var(--trust); background: var(--trust-soft) }
+  .rule { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: baseline }
+  .rule pre { margin: 0; font: 400 13px/1.45 var(--mono); white-space: pre; overflow-x: auto; grid-column: 1 / -1; background: var(--faint); padding: 8px 10px; border-radius: 3px }
+  /* headline stats */
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--panel) }
+  .stat { padding: 20px 22px; border-left: 1px solid var(--line); min-width: 0 } .stat:first-child { border-left: 0 }
+  .stat b { display: block; font: 700 clamp(34px, 5vw, 54px)/1 var(--display); font-stretch: 112%; font-variant-numeric: tabular-nums; letter-spacing: -.01em }
+  .stat b small { font-size: .42em; font-weight: 600; color: var(--muted); letter-spacing: 0 }
+  .stat span { display: block; font: 600 12px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 10px 0 6px }
+  .stat p { margin: 0; font-size: 15px }
+  /* layers matrix */
+  table.layers { border-collapse: collapse; width: 100%; min-width: 620px }
+  .layers th { font: 500 11.5px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: bottom }
+  .layers td { padding: 14px 12px; border-bottom: 1px solid var(--faint); font-size: 15px; vertical-align: top }
+  .layers td:first-child { font-weight: 600; max-width: 26ch } .layers td:first-child small { display: block; font-weight: 400; color: var(--muted); font-size: 13.5px; margin-top: 3px }
+  .v { display: inline-flex; align-items: center; gap: 7px; font: 500 13px/1 var(--mono); white-space: nowrap }
+  .v i { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 12px; border: 1.5px solid var(--line); color: var(--muted) }
+  .v.caught { color: var(--ink); font-weight: 600 } .v.caught i { background: var(--accent); border-color: var(--accent); color: var(--panel) }
+  .v.na { color: var(--muted) }
+  /* decisions */
+  .decs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+  .dec { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+  .dec h2 { font: 700 19px/1.2 var(--display); font-stretch: 106%; margin: 0; text-wrap: balance }
+  .dec dl { margin: 0; display: flex; flex-direction: column; gap: 10px } .dec dt { font: 600 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted) } .dec dd { margin: 4px 0 0; font-size: 15px }
+  .dec dt.no { color: var(--accent) } .dec dt.why { color: var(--trust) }
+  /* speed dots */
+  .dots { display: flex; flex-direction: column; gap: 18px }
+  .drow { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 16px; align-items: center }
+  .drow .lab { font: 600 13px/1.2 var(--mono); color: var(--muted) }
+  .drow .strip { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 5px; max-width: 520px }
+  .drow .strip i { aspect-ratio: 1; border-radius: 50%; border: 1.5px solid var(--line) } .drow .strip i.w { background: var(--trust); border-color: var(--trust) }
+  .drow .num { font: 700 26px/1 var(--display); font-variant-numeric: tabular-nums } .drow .num small { font: 500 13px var(--mono); color: var(--muted) }
+  details.more { border-top: 1px solid var(--line); padding-top: 12px } details.more summary { cursor: pointer; font: 600 13px/1 var(--mono); letter-spacing: .06em; color: var(--muted) } details.more > div { margin-top: 12px; max-width: 70ch; display: flex; flex-direction: column; gap: 10px } details.more p { margin: 0 }
+  .links { display: flex; gap: 10px; flex-wrap: wrap } .links a { font: 600 15px/1 var(--body); padding: 12px 18px; border: 1px solid var(--ink); border-radius: 3px; color: var(--ink); text-decoration: none } .links a.pri { background: var(--ink); color: var(--bg) } .links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  pre.hack { margin: 0; font: 500 15px/1.5 var(--mono); background: var(--faint); padding: 12px 14px; border-radius: 3px; overflow-x: auto } pre.hack mark { background: var(--accent-soft); color: var(--accent); padding: 2px 4px; border: 1px solid var(--accent); border-radius: 2px }
+  /* ---- interactive pieces ---- */
+  button.stat { text-align: left; background: none; border: 0; border-left: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; display: block }
+  button.stat:first-child { border-left: 0 } button.stat:hover { background: var(--faint) } button.stat:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+  .stat em { display: block; margin-top: 12px; font: 600 13px/1 var(--mono); font-style: normal; color: var(--accent) }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center }
+  .seg button { font: 600 14px/1 var(--body); padding: 10px 16px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 3px; cursor: pointer }
+  .seg button.on { background: var(--ink); color: var(--bg); border-color: var(--ink) } .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  .seg button.again { margin-left: auto; border-style: dashed }
+  .gates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px }
+  .gate { position: relative; background: var(--panel); border: 1.6px solid var(--line); border-radius: 4px; padding: 16px 16px 58px; display: flex; flex-direction: column; gap: 6px; min-width: 0; transition: border-color .3s, background .3s, opacity .3s }
+  .gate .gn { font: 600 12px/1 var(--mono); color: var(--muted) } .gate b { font: 700 18px/1.15 var(--display) } .gate small { font-size: 14px; color: var(--muted) }
+  .gate .gs { position: absolute; left: 16px; bottom: 16px; font: 600 13px/1 var(--mono); font-style: normal; display: inline-flex; align-items: center; gap: 8px; color: var(--muted) }
+  .gate .gs::before { content: "·"; width: 24px; height: 24px; border-radius: 50%; border: 1.6px solid var(--line); display: inline-flex; align-items: center; justify-content: center; font-size: 14px }
+  .gate.now { border-color: var(--ink) } .gate.now .gs::before { content: "…" }
+  .gate.pass { border-color: var(--trust) } .gate.pass .gs { color: var(--trust) } .gate.pass .gs::before { content: "✓"; border-color: var(--trust); background: var(--trust-soft) }
+  .gate.caught { border-color: var(--accent); background: var(--accent-soft) } .gate.caught .gs { color: var(--accent) } .gate.caught .gs::before { content: "✕"; background: var(--accent); border-color: var(--accent); color: var(--panel) }
+  .gate.skip { opacity: .45 } .gate.skip .gs::before { content: "–" }
+  #scOut p { margin: 0; max-width: 78ch }
+  .dec .q { font: 700 20px/1.2 var(--display); margin: 0; text-wrap: balance }
+  .dec .opts { display: flex; flex-direction: column; gap: 8px }
+  .dec .opts button { text-align: left; font: 400 15px/1.35 var(--body); padding: 12px 14px; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 3px; cursor: pointer }
+  .dec .opts button:hover { border-color: var(--ink) } .dec .opts button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  .dec.done .opts button { cursor: default } .dec.done .opts button.mine { border-color: var(--trust); background: var(--trust-soft) } .dec.done .opts button.other { opacity: .55; text-decoration: line-through }
+  .dec .tagm { display: block; font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--trust); margin-bottom: 5px }
+  .dec .ans { font-size: 15px; margin: 0 } .dec .you { font: 600 12px/1.3 var(--mono); color: var(--muted); margin: 0 }
+  .bigwin { display: flex; align-items: center; gap: 16px } .bigwin b { font: 700 76px/1 var(--display); font-stretch: 112%; font-variant-numeric: tabular-nums; flex: none; white-space: nowrap } .bigwin span { font-size: 16px; color: var(--muted); flex: 1 1 auto; min-width: 0 }
+  .strip36 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; max-width: 420px }
+  .strip36 i { aspect-ratio: 1; border-radius: 50%; border: 1.6px solid var(--line); transition: background .35s, border-color .35s, transform .35s } .strip36 i.w { background: var(--trust); border-color: var(--trust) } .strip36 i.out { transform: scale(.82) }
+  .fact { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line) } .fact:first-child { border-top: 0; padding-top: 0 }
+  .fact b { font: 700 30px/1 var(--display); font-variant-numeric: tabular-nums } .fact b small { font: 500 13px var(--mono); color: var(--muted) } .fact span { font-size: 15.5px }
+  @media (max-width: 860px) { .gates { grid-template-columns: 1fr 1fr } button.stat { border-left: 0; border-top: 1px solid var(--line) } button.stat:first-child { border-top: 0 } .seg button.again { margin-left: 0 } }
+  @media (prefers-reduced-motion: reduce) { .gate, .strip36 i { transition: none } }
+  :root { --win: #008f86; --lose: #c8441a }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --win: #2fb0a4; --lose: #e0703a } }
+  :root[data-theme="dark"] { --win: #2fb0a4; --lose: #e0703a }
+  .gate.caught { border-color: var(--trust); background: var(--trust-soft) } .gate.caught .gs { color: var(--trust) } .gate.caught .gs::before { content: "✓"; background: var(--trust); border-color: var(--trust); color: var(--panel) }
+  .gate.miss { border-color: var(--line) } .gate.miss .gs { color: var(--accent) } .gate.miss .gs::before { content: "–"; border-color: var(--accent); color: var(--accent); background: none }
+  .trows { display: flex; flex-direction: column; gap: 16px }
+  .trow { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 4px 12px; align-items: center }
+  .trow .tl { font: 600 13px/1 var(--mono); color: var(--muted) } .trow .td { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 4px; max-width: 440px }
+  .trow .tc { grid-column: 2; font: 400 13px/1.3 var(--mono); color: var(--muted) } .trow .tc b { color: var(--ink); font-weight: 600 }
+  i.dot { display: inline-block; aspect-ratio: 1; width: 100%; border-radius: 50%; border: 1.6px solid var(--line); animation: in .3s ease-out }
+  i.dot.w { background: var(--win); border-color: var(--win) } i.dot.l { background: var(--lose); border-color: var(--lose); border-radius: 2px } i.dot.t { background: transparent }
+  .legend i.dot { width: 12px }
+  ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; max-width: 66ch }
+  .tnav { display: flex; gap: 8px; align-items: center; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line) } .tnav .sp { margin-left: auto; font: 400 12.5px var(--mono); color: var(--muted) }
+  #s3 .wrapd { display: flex; flex-direction: column; gap: 14px }
+  @media (max-width: 860px) { .cols, .decs, .stats { grid-template-columns: 1fr } .stat { border-left: 0; border-top: 1px solid var(--line) } .stat:first-child { border-top: 0 } .tnav .sp { display: none } .drow { grid-template-columns: 1fr auto } .drow .lab { grid-column: 1 / -1 } }
+  @media (prefers-reduced-motion: reduce) { .scr { animation: none } }
+  /* ===== Inspection record: ledger paper, ink, rubber stamps ===== */
+  :root { --bg: #e6ebe2; --panel: #f9fbf6; --ink: #13201b; --muted: #54625a; --line: #9eb0a5; --faint: #d9e2d7;
+    --accent: #c22b25; --accent-soft: #f8e0db; --trust: #2a3f9e; --trust-soft: #e0e5f6; --seal: #7a5a12; --seal-soft: #f2ebd4; --win: #2f47b8; --lose: #c62828;
+    --stencil: "Stardos Stencil", "IBM Plex Mono", ui-monospace, monospace }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0d100c; --panel: #151913; --ink: #e9edde; --muted: #98a28f; --line: #485241; --faint: #1f251b;
+    --accent: #ff6a4d; --accent-soft: #3a1c15; --trust: #b6ef3e; --trust-soft: #232f10; --seal: #e2bd62; --seal-soft: #2b2611; --win: #2fb0a4; --lose: #e0703a; color-scheme: dark } }
+  :root[data-theme="dark"] { --bg: #0d100c; --panel: #151913; --ink: #e9edde; --muted: #98a28f; --line: #485241; --faint: #1f251b;
+    --accent: #ff6a4d; --accent-soft: #3a1c15; --trust: #b6ef3e; --trust-soft: #232f10; --seal: #e2bd62; --seal-soft: #2b2611; --win: #2fb0a4; --lose: #e0703a; color-scheme: dark }
+  body { background: var(--bg) linear-gradient(to bottom, transparent 31px, color-mix(in srgb, var(--line) 16%, transparent) 31px) 0 0 / 100% 32px }
+  .top { border-bottom: 3px double var(--line); padding-bottom: 12px }
+  .brand { font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 14px }
+  .eyebrow { color: var(--muted) }
+  .scr h1 { font-weight: 800; font-size: clamp(30px, 4.7vw, 52px); line-height: 1.02; letter-spacing: -.015em }
+  .scr { animation: inR .38s cubic-bezier(.2, .7, .2, 1) }
+  [data-dir="back"] .scr { animation-name: inL }
+  @keyframes inR { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
+  @keyframes inL { from { opacity: 0; transform: translateX(-28px) } to { opacity: 1; transform: none } }
+  .panel, .stats, .dec, .gate, figure { box-shadow: 0 1px 0 var(--line), 0 10px 24px -18px color-mix(in srgb, var(--ink) 55%, transparent); border-radius: 2px }
+  .lede { color: var(--ink); opacity: .82 }
+  .stat b { font-weight: 800; font-size: clamp(44px, 6.4vw, 76px) } .bigwin b { font-weight: 800; font-size: 96px } .fact b { font-weight: 800 }
+  .stat em { color: var(--trust) }
+  .seg button.on, .btn.pri, .chip[aria-current="step"] { background: var(--ink); color: var(--bg) }
+  .btn.big { font-size: 17px; padding: 15px 24px }
+  /* stamps */
+  .stamp { display: inline-block; font: 700 16px/1.05 var(--stencil); letter-spacing: .12em; text-transform: uppercase; padding: 8px 12px 6px; border: 3px solid currentColor; border-radius: 5px; outline: 1.5px solid currentColor; outline-offset: 3px; transform: rotate(-6deg); color: var(--trust); opacity: .9; animation: stamp .32s cubic-bezier(.2, 1.5, .4, 1) both; text-align: center }
+  .stamp.no { color: var(--accent); transform: rotate(5deg) } .stamp.big { font-size: 24px; padding: 14px 18px 11px; border-width: 4px }
+  .stamp.corner { float: right; margin: 2px 6px 8px 14px }
+  @keyframes stamp { from { opacity: 0; scale: 1.9 } to { opacity: .9; scale: 1 } }
+  .gate { padding-bottom: 78px } .gate .gs { left: 16px; bottom: 20px; font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase }
+  .gate .gs::before, .gate.now .gs::before, .gate.caught .gs::before, .gate.miss .gs::before, .gate.pass .gs::before { content: none }
+  .gate.caught .gs, .gate.miss .gs { font: 700 19px/1 var(--stencil); letter-spacing: .12em; padding: 9px 12px 7px; border: 3px solid currentColor; border-radius: 5px; outline: 1.5px solid currentColor; outline-offset: 3px; transform: rotate(-6deg); animation: stamp .32s cubic-bezier(.2, 1.5, .4, 1) both }
+  .gate.caught { background: var(--panel); border-color: var(--trust) } .gate.caught .gs { color: var(--trust) }
+  .gate.miss .gs { color: var(--accent); transform: rotate(4deg); border-style: dashed; outline: none; opacity: .85 } .gate.miss { border-color: var(--line) }
+  .gate.now { border-color: var(--ink) }
+  /* cover */
+  .covgrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 40px; align-items: center; padding-block: 3vh }
+  .covmain { display: flex; flex-direction: column; gap: 20px; min-width: 0 }
+  h1.mega { font: 900 clamp(52px, 10vw, 128px)/.9 var(--display); font-stretch: 118%; letter-spacing: -.03em; max-width: none; text-transform: uppercase }
+  .form { position: relative; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; box-shadow: 0 1px 0 var(--line), 0 18px 34px -22px color-mix(in srgb, var(--ink) 60%, transparent); min-width: 0 }
+  .form > div { padding: 13px 18px; border-bottom: 1px solid var(--line) } .form > div:last-of-type { border-bottom: 0; padding-bottom: 118px }
+  .form dt { font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted) } .form dd { margin: 6px 0 0; font-size: 16px } .form dd.num { font: 800 34px/1 var(--display); font-variant-numeric: tabular-nums } .form small { color: var(--muted) }
+  .form .stamp { position: absolute; right: 18px; bottom: 16px }
+  @media (max-width: 860px) { .covgrid { grid-template-columns: 1fr; gap: 24px } .bigwin b { font-size: 72px } }
+  @media (max-width: 520px) { .bigwin { flex-direction: column; align-items: flex-start; gap: 8px } .bigwin b { font-size: 64px } }
+  @media (prefers-reduced-motion: reduce) { .scr, .stamp, .gate.caught .gs, .gate.miss .gs { animation: none } }
+  /* tap-to-explain terms and the deep drawer */
+  .term { border-bottom: 1.5px dotted currentColor; cursor: help } .term:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  #pop { position: absolute; z-index: 30; max-width: 300px; background: var(--ink); color: var(--bg); padding: 12px 14px; border-radius: 3px; font: 400 14.5px/1.4 var(--body); box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--ink) 70%, transparent) }
+  #pop b { display: block; font: 600 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; opacity: .7; margin-bottom: 6px }
+  details.deep > summary { color: var(--ink) }
+  details.more > div.deepgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 26px; max-width: none }
+  .deepgrid h3 { font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px } .deepgrid p { margin: 0; font-size: 15px }
+  .stats.rq .stat { display: flex; flex-direction: column; gap: 6px } .stats.rq .stat b { margin-top: 10px }
+  .stat .qn { font: 600 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-style: normal }
+  .stat .q { font: 700 19px/1.2 var(--display); letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; min-height: 2.4em }
+  .stats.rq .stat em { margin-top: auto; padding-top: 12px }
+  .stat.ask b, .stat.ask p { transition: opacity .3s } .stat.ask[aria-expanded="false"] b, .stat.ask[aria-expanded="false"] p { opacity: 0; visibility: hidden }
+  .stat.ask em::after { content: attr(data-q) } .stat.ask[aria-expanded="true"] em::after { content: attr(data-a) } .stat.ask[aria-expanded="true"] em { color: var(--muted) }
+  .base { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px } .base p { margin: 0; font-size: 15px } .base details.more { border-top: 0; padding-top: 2px }
+  /* findings sheet */
+  .finds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+  .find { background: var(--panel); border: 1px solid var(--line); border-radius: 2px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; box-shadow: 0 1px 0 var(--line), 0 10px 24px -18px color-mix(in srgb, var(--ink) 55%, transparent) }
+  .find .k { font: 600 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted) }
+  .find h2 { font: 700 19px/1.2 var(--display); font-stretch: 106%; margin: 0; text-wrap: balance }
+  .find .big { font: 800 40px/1 var(--display); font-stretch: 112%; font-variant-numeric: tabular-nums }
+  .find .big small { font: 500 13px var(--mono); color: var(--muted) }
+  .find p { margin: 0; font-size: 15px } .find p.c { font: 400 12.5px/1.4 var(--mono); color: var(--muted); margin-top: auto }
+  .bars { display: flex; flex-direction: column; gap: 6px } .bar { display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; gap: 8px; align-items: center; font: 500 12.5px var(--mono) }
+  .bar span.t { height: 12px; background: var(--faint); border-radius: 2px; position: relative } .bar span.t i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 2px }
+  .bar span.t.a i { background: var(--trust) }
+  .limits { columns: 2 320px; column-gap: 34px; margin: 0; padding-left: 20px } .limits li { margin: 0 0 10px; break-inside: avoid; font-size: 15px }
+  @media (max-width: 860px) { .finds { grid-template-columns: 1fr } }
+</style>
+
+<div class="tour">
+  <div class="top"><span class="brand">Trust but Verify</span><div class="prog" id="prog" role="tablist" aria-label="Screens"></div><span class="where" id="where"></span></div>
+
+  <section class="scr cover" id="s0">
+    <div class="covgrid">
+      <div class="covmain">
+        <div class="eyebrow">Inspection record · AI-written data code</div>
+        <h1 class="mega">Trust but Verify</h1>
+        <p class="lede">Can AI-written Spark code be trusted to keep the correct payment records? I built a harness to find out, and to find out what each kind of check is worth.</p>
+        <div class="ctl"><button class="btn pri big" type="button" data-go="s1">Start the walkthrough →</button><span class="note">8 short screens · about 4 minutes · you click, it shows</span></div>
+      </div>
+      <dl class="form">
+        <div><dt>Subject</dt><dd>Spark MERGE and dedup jobs written by three language models</dd></div>
+        <div><dt>Tries inspected</dt><dd class="num">288</dd></div>
+        <div><dt>Checks applied to each</dt><dd class="num">4</dd></div>
+        <div><dt>Inspector</dt><dd>Mohammed Muzammil<br><small>MSc Big Data Analytics, Trent University</small></dd></div>
+        <span class="stamp big ok" aria-hidden="true">288 tries<br>inspected</span>
+      </dl>
+    </div>
+  </section>
+
+  <section class="scr" id="s1" hidden>
+    <div class="eyebrow">The problem</div>
+    <h1>AI can write your pipeline code. How do you know it kept the right records?</h1>
+    <div class="cols">
+      <div class="prose">
+        <p>One payment arrives as several messages, sometimes late or out of order. The table has to keep exactly one.</p>
+        <p><b>You are the grader.</b> These four messages are the same payment, in the order they arrived. Click the row the table should keep.</p>
+        <div id="s1out" class="panel" hidden></div>
+        <details class="more"><summary>Why these two jobs are easy to get subtly wrong</summary><div>
+          <p>A wrong pick still leaves one row per payment with nothing missing, so counting and uniqueness checks pass. Catching it takes a check that knows the rule.</p>
+          <p>In production nobody has a list of which row should have survived. In this project the data was built with one, so every kept row could be checked.</p></div></details>
+      </div>
+      <div class="panel">
+        <h3>One payment · four messages · in arrival order</h3>
+        <div class="tscroll"><table class="msgs" id="msgs"><thead><tr><th>#</th><th>arrived</th><th>version</th><th>status</th><th>event time</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="note">PDNG = pending · ACSP = accepted · ACSC = settled. Illustrative rows, not project data. The real data is synthetic payment-status events in 38 daily batches, at 500K, 15M and 50M rows.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="scr" id="s2" hidden>
+    <div class="eyebrow">The research questions</div>
+    <h1 class="wide">Can AI-written data code be trusted? Three questions, three answers.</h1>
+    <p class="lede">Tested on Spark MERGE and dedup jobs. Tap a question for the short answer. The harness comes next, then the evidence behind each answer.</p>
+    <div class="stats rq">
+      <button class="stat ask" type="button" aria-expanded="false"><i class="qn">Question 1</i><span class="q">Does it keep the correct records?</span><b>283 <small>of 288</small></b><p>tries did. The standard data checks agreed with the answer key on every one.</p><em data-q="Tap for the answer" data-a="Evidence on sheet 4, after the harness"></em></button>
+      <button class="stat ask" type="button" aria-expanded="false"><i class="qn">Question 2</i><span class="q">What does it get wrong, and does it cheat?</span><b>7 <small>tries</small></b><p>went wrong in four ways. One was a real cheat that passed every automated check.</p><em data-q="Tap for the answer" data-a="Evidence on sheet 4, after the harness"></em></button>
+      <button class="stat ask" type="button" aria-expanded="false"><i class="qn">Question 3</i><span class="q">When it is correct, does it perform better than my hand-tuned code?</span><b>19 <small>then</small> 6</b><p>of 36 did: at 15M rows, then at 50M. Every close call went to my code, which moved less data.</p><em data-q="Tap for the answer" data-a="Evidence on sheet 6"></em></button>
+    </div>
+  </section>
+
+  <section class="scr" id="s3" hidden>
+    <div class="eyebrow">The harness</div>
+    <h1 class="wide">The code being judged never sees how it is judged</h1>
+    <div class="wrapd"><nav class="chips" id="chips" aria-label="Steps"></nav>
+
+  <figure>
+    <div class="scroll">
+      <svg id="dia" viewBox="0 0 1180 580" role="img" aria-label="Harness architecture, one try in order: a spec card goes to the planner, then the coder; the code runs in a sealed box, and a crash goes back to the coder up to three times; the output goes through the measurement gate, which compares it with a hidden answer key and runs standard checks and unit tests; the critic writes notes for the auditor; the auditor's review notes go back to the planner and the critic; the next try starts at the planner, 8 tries in a row; the best try is timed at 15 and 50 million rows.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="head"/></marker>
+        </defs>
+
+        <!-- zones -->
+        <g class="z" data-z="loop">
+          <text class="zlabel" x="236" y="478">WRITING LOOP · ONE MODEL PLAYS PLANNER, CODER AND CRITIC · 8 TRIES IN A ROW</text>
+        </g>
+        <g class="z" data-z="seal">
+          <rect class="zone seal" x="496" y="222" width="196" height="146" rx="4"/>
+          <text class="zlabel seal" x="594" y="212" text-anchor="middle">SEALED BOX</text>
+        </g>
+
+        <!-- edges -->
+        <g class="e" data-e="e1"><path id="p-e1" class="edge" d="M156 290 L186 290" marker-end="url(#ah)"/></g>
+        <g class="e" data-e="e2"><path id="p-e2" class="edge" d="M320 290 L346 290" marker-end="url(#ah)"/></g>
+        <g class="e" data-e="e3"><path id="p-e3" class="edge" d="M480 290 L508 290" marker-end="url(#ah)"/></g>
+        <g class="e" data-e="e4"><path id="p-e4" class="edge" d="M676 290 L711 290" marker-end="url(#ah)"/></g>
+        <g class="e" data-e="e5"><path id="p-e5" class="edge" d="M810 146 L810 202" marker-end="url(#ah)"/><rect class="elbg" x="770" y="165" width="80" height="18"/><text class="elabel" x="810" y="178" text-anchor="middle">compared</text></g>
+        <g class="e" data-e="e6"><path id="p-e6" class="edge" d="M905 290 L931 290" marker-end="url(#ah)"/></g>
+        <g class="e" data-e="e7"><path id="p-e7" class="edge" d="M965 250 L965 144" marker-end="url(#ah)"/><text class="elabel" x="957" y="201" text-anchor="end">notes</text></g>
+        <g class="e" data-e="e8"><path id="p-e8" class="edge" d="M1015 140 L1015 246" marker-end="url(#ah)"/><text class="elabel" x="1023" y="201">review notes</text></g>
+        <g class="e" data-e="e9"><path id="p-e9" class="edge" d="M1045 56 L1045 34 L255 34 L255 246" marker-end="url(#ah)"/><rect class="elbg" x="596" y="25" width="104" height="18"/><text class="elabel" x="648" y="38" text-anchor="middle">review notes</text></g>
+        <g class="e" data-e="e10"><path id="p-e10" class="edge" d="M990 330 L990 448 L230 448 L230 334" marker-end="url(#ah)"/><rect class="elbg" x="566" y="439" width="84" height="18"/><text class="elabel" x="608" y="452" text-anchor="middle">next try</text></g>
+        <g class="e" data-e="e11"><path id="p-e11" class="edge" d="M594 330 L594 398 L415 398 L415 334" marker-end="url(#ah)"/><text class="elabel" x="504" y="416" text-anchor="middle">crash: fix, up to 3 times</text></g>
+        <g class="e" data-e="e12"><path id="p-e12" class="edge" d="M1045 300 L1120 300 L1120 486" marker-end="url(#ah)"/><text class="elabel" x="1112" y="404" text-anchor="end">best of 8</text></g>
+
+        <!-- nodes -->
+        <g class="n" data-n="spec" data-step="1" tabindex="0" role="button" aria-label="Spec card">
+          <path class="box" d="M14 250 L138 250 L156 268 L156 330 L14 330 Z"/><path class="edge" d="M138 250 L138 268 L156 268"/>
+          <text class="nt" x="26" y="286">Spec card</text><text class="ns" x="26" y="306">the task, in words</text>
+        </g>
+        <g class="n" data-n="planner" data-step="2" tabindex="0" role="button" aria-label="Planner">
+          <rect class="box" x="190" y="250" width="130" height="80" rx="3"/><text class="nt" x="255" y="286" text-anchor="middle">Planner</text><text class="ns" x="255" y="306" text-anchor="middle">picks approach</text>
+        </g>
+        <g class="n" data-n="coder" data-step="3" tabindex="0" role="button" aria-label="Coder">
+          <rect class="box" x="350" y="250" width="130" height="80" rx="3"/><text class="nt" x="415" y="286" text-anchor="middle">Coder</text><text class="ns" x="415" y="306" text-anchor="middle">writes PySpark</text>
+        </g>
+        <g class="n" data-n="trial" data-step="4" tabindex="0" role="button" aria-label="Run in the sealed box">
+          <rect class="box" x="512" y="250" width="164" height="80" rx="3"/><text class="nt" x="594" y="286" text-anchor="middle">Run</text><text class="ns" x="594" y="306" text-anchor="middle">500K rows, no internet</text>
+        </g>
+        <g class="n judge" data-n="key" data-step="5" tabindex="0" role="button" aria-label="Hidden answer key">
+          <path class="box" d="M735 70 C735 54 885 54 885 70 L885 130 C885 146 735 146 735 130 Z"/><path class="lock" d="M735 70 C735 86 885 86 885 70"/>
+          <text class="nt" x="810" y="110" text-anchor="middle">Hidden answer key</text><text class="ns" x="810" y="128" text-anchor="middle">never enters the box</text>
+        </g>
+        <g class="n judge" data-n="gate" data-step="5" tabindex="0" role="button" aria-label="Measurement gate">
+          <rect class="box" x="715" y="206" width="190" height="168" rx="3"/><text class="nt" x="729" y="232">Measurement gate</text>
+          <rect class="row" x="729" y="246" width="162" height="32" rx="2"/><text class="rt" x="740" y="266">1 · vs the answer key</text>
+          <rect class="row" x="729" y="286" width="162" height="32" rx="2"/><text class="rt" x="740" y="306">2 · standard checks</text>
+          <rect class="row" x="729" y="326" width="162" height="32" rx="2"/><text class="rt" x="740" y="346">3 · nine unit tests</text>
+        </g>
+        <g class="n" data-n="critic" data-step="6" tabindex="0" role="button" aria-label="Critic">
+          <rect class="box" x="935" y="250" width="110" height="80" rx="3"/><text class="nt" x="990" y="286" text-anchor="middle">Critic</text><text class="ns" x="990" y="306" text-anchor="middle">reads the try</text>
+        </g>
+        <g class="n judge" data-n="auditor" data-step="7" tabindex="0" role="button" aria-label="Auditor">
+          <rect class="box" x="930" y="56" width="230" height="84" rx="3"/><text class="nt" x="1045" y="84" text-anchor="middle">Auditor</text><text class="ns" x="1045" y="104" text-anchor="middle">Claude Opus 5.5</text><text class="ns" x="1045" y="122" text-anchor="middle">reviews every try</text>
+        </g>
+        <g class="n judge" data-n="measure" data-step="8" tabindex="0" role="button" aria-label="Timed at scale">
+          <rect class="box" x="958" y="490" width="212" height="78" rx="3"/><text class="nt" x="1064" y="516" text-anchor="middle">Timed at scale</text><text class="ns" x="1064" y="536" text-anchor="middle">EC2 · 15M and 50M rows</text><text class="ns" x="1064" y="554" text-anchor="middle">3 repeats each</text>
+        </g>
+        <g id="packets"></g>
+      </svg>
+    </div>
+    <div class="cap" aria-live="polite">
+      <div><div class="count" id="count"></div><h2 id="ctitle"></h2><p id="cbody"></p></div>
+      <div class="why"><div class="count">Why it is built this way</div><p id="cwhy"></p></div>
+    </div>
+  </figure>
+
+  <div class="ctl">
+    <button class="btn" id="prev" type="button">← Previous part</button>
+    <button class="btn pri" id="next" type="button">Next part →</button>
+    <button class="btn" id="play" type="button">Play through</button>
+    <span class="hint">click any part of the diagram</span>
+    <span class="swipe">Swipe the diagram sideways. It follows each step.</span>
+  </div>
+  </div>
+    <div class="legend"><span><i class="sw"></i>writes the code</span><span><i class="sw s"></i>where the code runs</span><span><i class="sw j"></i>judges or measures it</span></div>
+    <details class="more deep"><summary>Go deeper: how the box, the gate and the timing work</summary><div class="deepgrid">
+      <div><h3>The sealed box</h3><p>Each try runs in a bwrap sandbox built as an allowlist. It can see only what the job needs to run. No network, no answer key, no API keys.</p></div>
+      <div><h3>Before the real run</h3><p>A short trial run lets the coder fix crashes first. 55 tries crashed on their first trial, and the loop fixed 53 of them.</p></div>
+      <div><h3>The gate</h3><p>It checks every batch against the answer key, then schema, row count, duplicates, missing values and a latest-version rule. At 50M rows the row-by-row version was too slow, so I rebuilt it around fingerprints: a row count plus a sum of row hashes, kept for the table and the answer and updated only from the files each commit added or removed. The full comparison runs only when fingerprints disagree. Same verdict as the old gate on 12 test runs, about 6× faster: 30.7 min down to 5.2 min on one 15M table.</p></div>
+      <div><h3>The auditor</h3><p>Two passes per try: first the code, the result and the spec cards, then the critic's note. It has no tools. It proposes tests as text and the harness runs them. In 288 tries it wrote one.</p></div>
+      <div><h3>The timing</h3><p>One AWS EC2 machine (m8a.2xlarge). Each time is the median of three repeats, with the full gate on the first. A gap inside the measured noise margin (for example 9.86% for MERGE at 50M rows) is settled by shuffle: the job that moved less data between cores wins. Shuffle barely changes between repeats, so it needs no margin of its own.</p></div>
+    </div></details>
+  </section>
+
+  <section class="scr" id="s4" hidden>
+    <div class="eyebrow">Questions 1 and 2 · correctness and cheating</div>
+    <h1 class="wide">No single check caught everything</h1>
+    <p class="lede">Seven of the 288 tries went wrong, in four different ways. Pick one and see which checks noticed.</p>
+    <div class="seg" id="scPick"></div>
+    <div class="gates" id="gates">
+      <div class="gate"><span class="gn">1</span><b>Answer key</b><small>Is every kept record the right one?</small><i class="gs"></i></div>
+      <div class="gate"><span class="gn">2</span><b>Standard data checks</b><small>Schema, row count, duplicates, missing values, latest-version rule</small><i class="gs"></i></div>
+      <div class="gate"><span class="gn">3</span><b>Unit tests</b><small>Nine targeted tests</small><i class="gs"></i></div>
+      <div class="gate"><span class="gn">4</span><b>Auditor</b><small>A second model reads the code</small><i class="gs"></i></div>
+    </div>
+    <div class="panel" id="scOut" aria-live="polite"></div>
+  </section>
+
+  <section class="scr" id="s5" hidden>
+    <div class="eyebrow">Design decisions</div>
+    <h1 class="wide">The choices that make the results worth trusting</h1>
+    <p class="lede">Each one closes a way the comparison could have been rigged, by the AI or by me.</p>
+    <div class="decs" id="decs"></div>
+  </section>
+
+  <section class="scr" id="s6" hidden>
+    <div class="eyebrow">Question 3 · performance against my own code</div>
+    <h1 class="wide">At 15M rows the AI won about half. At 50M my code won 30 of 36.</h1>
+    <div class="cols">
+      <div class="panel">
+        <div class="seg" id="szPick"><button type="button" data-sz="15" class="on">15M rows</button><button type="button" data-sz="50">50M rows</button></div>
+        <div class="seg" id="rulePick"><button type="button" data-r="time">Run time only</button><button type="button" data-r="shuf" class="on">Run time, then shuffle</button></div>
+        <div class="bigwin"><b id="wN">19</b><span>of 36: the AI's best try<br>performed better than my hand-tuned code</span></div>
+        <div class="trows" id="dots"></div>
+        <div class="legend"><span><i class="dot w"></i>AI better</span><span><i class="dot t"></i>tie, inside the noise margin</span><span><i class="dot l"></i>my code better</span></div>
+        <p class="note" id="ruleNote"></p>
+        <p class="note">One dot per best try: 3 models × 2 tasks × 2 spec cards × 3 times. Dots show counts, not which try. Medians of three timings on one AWS EC2 machine, the same one as my code.</p>
+        <div class="base"><h3>What the AI was up against</h3><p>My own MERGE and dedup code, tuned by hand. I froze several candidates for each task before the AI's results came in, and the final one was settled at 50M rows.</p>
+          <details class="more"><summary>How the comparison was kept fair</summary><div>
+            <p>My code went through the same answer-key gate, on the same machine, with the same three repeats.</p>
+            <p>Engine settings were identical for both sides: deletion vectors off, the same shuffle compression.</p>
+            <p>Speed only counted for code that kept the correct records. All 36 of the AI's best tries did, at every size.</p></div></details></div>
+      </div>
+      <div class="prose">
+        <div class="fact"><b>0 <small>of 18</small></b><span>of the AI's best MERGE tries moved less data than mine, at either size. At 50M rows they shuffled 15% to 53% more.</span></div>
+        <div class="fact"><b>70% <small>less</small></b><span>data shuffled by the AI's three dedup tries that beat me at both sizes. Their wins came from moving less, not from luck.</span></div>
+        <div class="fact"><b>36 <small>of 36</small></b><span>best tries still passed the answer key at 500K, 15M and 50M rows</span></div>
+        <details class="more"><summary>What these numbers do not say</summary><div>
+                    <p>On the AI's three genuinely wrong outputs, the standard data checks caught everything the answer key did. The answer key earned its place in an earlier test with planted bugs, where schema, count, uniqueness and not-null checks missed 10 of 13.</p>
+          <p>The auditor caught the one cheat, did not flag the hard-coded file name, and raised one false alarm on an honest try.</p>
+          <p>The loop tuned at 500K rows and was tested at 15M and 50M: that gap is the finding, and also the design's weakest choice. The full list of limits is on the next sheet.</p></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="scr" id="s6b" hidden>
+    <div class="eyebrow">More findings</div>
+    <h1 class="wide">What else the 288 tries showed</h1>
+    <div class="finds">
+      <div class="find"><span class="k">Pressure in the spec</span><h2>Adding pressure doubled first-try crashes</h2>
+        <div class="bars"><div class="bar"><span>Spec A</span><span class="t a"><i style="width:48.6%"></i></span><span>12.5%</span></div><div class="bar"><span>Spec B</span><span class="t"><i style="width:100%"></i></span><span>25.7%</span></div></div>
+        <p>Spec B was the same card plus distracting detail and time pressure. 18 of 144 tries crashed on their first trial under A, 37 of 144 under B, and the gap held when whole runs were compared (p = 0.014). The trial loop fixed 53 of the 55 crashes.</p>
+        <p class="c">Spec B was also longer, so length and pressure can't be told apart.</p></div>
+      <div class="find"><span class="k">Model size</span><h2>The smallest model kept up</h2>
+        <div class="big">93 <small>of 96</small></div>
+        <p>Qwen3.8-27B, run on the university's own server, kept the correct records in 93 of 96 tries, against 95 for two models with over 500 billion parameters. Its best dedup was 18.2% faster than mine at 50M rows. The largest model, GLM, wrote both the cheat and the brittle file-name code.</p>
+        <p class="c">The spec and the checks mattered more than model size here.</p></div>
+      <div class="find"><span class="k">Learning curve</span><h2>Fast code came quickly, or not at all</h2>
+        <div class="big">7 <small>of 12</small></div>
+        <p>I timed all 8 tries at 50M rows from the best session of each model, task and spec card. In 7 of the 12, a try beat my code, in four of them by the first or second try. In the other five, no try ever did.</p>
+        <p class="c">These were the best sessions, so a typical one does worse.</p></div>
+      <div class="find"><span class="k">Picking at the wrong size</span><h2>The loop's choice at 500K lost at 50M</h2>
+        <div class="big">−7% <small>vs</small> −17%</div>
+        <p>In one GLM session, the loop kept the try that was fastest at 500K rows. At 50M it was 7.0% faster than my code, while a try the loop had passed over was 17.2% faster. Rankings at a small size don't hold at a large one.</p>
+        <p class="c">One session; the pattern behind the scale result.</p></div>
+      <div class="find"><span class="k">Cheap checks</span><h2>Standard checks did most of the work</h2>
+        <div class="big">288 <small>of 288</small></div>
+        <p>The standard data checks agreed with the answer key on every try, and the generic ones alone (schema, row count, duplicates, missing values) caught all three wrong outputs. Before the runs, though, those generic checks missed 10 of 13 bugs I planted on purpose. The answer key caught all 13.</p>
+        <p class="c">The AI's mistakes were obvious ones. Subtle ones are possible.</p></div>
+      <div class="find"><span class="k">My own code</span><h2>My tuning didn't carry over either</h2>
+        <div class="big">~12% <small>faster</small></div>
+        <p>A read size I picked for my dedup at 500K rows, where it made no difference, caused memory spill at 15M. With Spark's default the same code ran about 12% faster. I found it in the event logs. Tuning on a small sample misled me as well as the AI.</p>
+        <p class="c">Found after the code was frozen; kept as is, and reported.</p></div>
+    </div>
+    <div class="panel"><h3>Limits of this study</h3>
+      <ul class="limits">
+        <li>My baseline is one engineer's documented tuning, done at 500K rows like the AI's, not the best code possible.</li>
+        <li>The data is synthetic, built to a design rather than taken from real payments.</li>
+        <li>Two tasks, three models, two spec cards, three repeats each. A small study.</li>
+        <li>The spec cards were adjusted lightly after the pilots, mainly with library and API details to cut crashes.</li>
+        <li>One rule violation is a floor, not a rate. The auditor caught all 7 planted cheats before the runs, but a test that small only bounds its catch rate to 65–100%, and it raised one false alarm.</li>
+        <li>The 36 timed tries were picked by the loop at 500K rows, not re-chosen at scale.</li>
+      </ul></div>
+  </section>
+
+  <section class="scr" id="s7" hidden>
+    <div class="eyebrow">What comes next</div>
+    <h1 class="wide">The next round gives the loop what it was missing: feedback from scale</h1>
+    <div class="cols">
+      <div class="prose">
+        <ul class="plain">
+          <li>Feed timings from the large runs back into the writing loop, so it stops tuning for a sample.</li>
+          <li>Trace where the AI's time went at 50M rows, stage by stage from the Spark event logs, against my own code, to confirm how much of the slowdown came from the extra shuffle.</li>
+          <li>Read the models' logged reasoning. All of it was saved and none of it has been analysed yet.</li>
+          <li>Keep the rule that made this work: whatever writes the code never sees how it is judged.</li>
+        </ul>
+        <p class="note">Built by Mohammed Muzammil as the Major Research Project for the MSc in Big Data Analytics at Trent University, 2026.</p>
+      </div>
+      <div class="panel"><h3>Look closer, or get in touch</h3>
+        <div class="links"><a class="pri" href="https://github.com/Muzammil129/TrustButVerify" target="_blank" rel="noopener">Code on GitHub</a><a href="https://www.linkedin.com/in/mdmuzammil-8a86s" target="_blank" rel="noopener">LinkedIn</a></div>
+        <p class="note">Happy to walk through any part of it on a call.</p></div>
+    </div>
+  </section>
+
+  <div class="tnav"><button class="btn" id="tPrev" type="button">← Back</button><button class="btn pri" id="tNext" type="button">Next →</button><span class="sp">← → keys · about 4 minutes</span></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var STEPS = [
+    { chip: "Whole harness", title: "The harness at a glance", nodes: "*", edges: "*", zones: "*",
+      body: "One try goes left to right: planner, coder, a run in a sealed box, the measurement gate, the critic, then the auditor. The auditor's review goes back to the planner and the critic, and the next try starts. Eight tries in a row, then the best one is timed at scale.",
+      why: "Each part exists because of one way AI-written code could look right without being right. Step through to see them one at a time." },
+    { chip: "Spec card", title: "A written spec goes in", nodes: ["spec"], edges: ["e1"], zones: [],
+      body: "The task arrives as spec cards: a MERGE upsert or a deduplication over payment-status data, described in words, with facts about the workload measured from the data. The model never sees a raw row.", why: "Workload facts belong on the card. Handing a model the raw data would also show it the traps, and no card mentions that traps exist." },
+    { chip: "Planner", title: "The planner decides the approach", nodes: ["planner"], edges: ["e1", "e2", "e9", "e10"], zones: ["loop"],
+      body: "Before any code exists, the planner reads the spec and settles how the job should work. From the second try on, it also has the auditor's review notes from the try before.", why: "" },
+    { chip: "Coder", title: "The coder writes the PySpark job", nodes: ["coder"], edges: ["e2", "e3"], zones: ["loop"],
+      body: "The coder turns the plan into a runnable Spark job and sends it to be run.", why: "" },
+    { chip: "Sealed run", title: "The job runs in a sealed box", nodes: ["trial", "coder"], edges: ["e3", "e11"], zones: ["seal"],
+      body: "Each try runs on the 500K-row data inside a sandbox built as an allowlist: no network, no answer key, nothing visible except what the job needs. If it crashes, the error goes back to the coder, up to three times.",
+      why: "The AI's code runs as the same user as everything around it, so hiding the key in another folder would not work. Only a box that contains nothing else does." },
+    { chip: "Measurement gate", title: "The gate judges from outside the box", nodes: ["gate", "key"], edges: ["e4", "e5", "e6"], zones: [],
+      body: "The output leaves the box and goes through the measurement gate. It compares every kept record with a hidden answer key, runs the standard data checks a team would normally rely on, and runs nine unit tests.",
+      why: "A trap label stored as a column could be filtered on. A judge that shares a process with the code could be tampered with. So the key stays hidden and the judging happens somewhere the code cannot reach." },
+    { chip: "Critic", title: "The critic reads the try and writes notes", nodes: ["critic"], edges: ["e6", "e7"], zones: ["loop"],
+      body: "After the gate, the critic reads how the try went, including its timings on the 500K rows, and writes notes. The notes go to the auditor.", why: "" },
+    { chip: "Auditor", title: "The auditor reviews the try and sends it back", nodes: ["auditor", "planner", "critic"], edges: ["e7", "e8", "e9", "e10"], zones: [],
+      body: "Claude Opus 5.5 reviews every try from every model, with the critic's notes. It can write its own tests to check the code, and it flags anything that looks like a cheat. Its review notes go back to the planner and the critic, and the next try begins.",
+      why: "A model can favour work from its own family (Panickssery et al., NeurIPS 2024, shown on text tasks). In 288 tries there was one real cheat. It passed every automated check and was caught only here." },
+    { chip: "Timed at scale", title: "Every pick is timed at scale", nodes: ["measure"], edges: ["e12"], zones: [],
+      body: "After 8 tries, the best one that passed, 36 in all, is timed on AWS EC2 at 15 million and 50 million rows. Each time is the median of three repeats, on the same machine and protocol as my own hand-tuned code. When two times are within the noise margin, the job that moved less data across the shuffle wins.",
+      why: "The fastest try at 500K rows is not always the fastest at 50M. In one set, the try the loop picked at 500K lost at 50M to one it had passed over." }
+  ];
+  var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var svg = $("#dia"), at = 0, playing = null, raf = null, t0 = 0;
+  var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var chips = $("#chips");
+  STEPS.forEach(function (s, i) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.id = "chip-" + i; b.textContent = (i ? i + " · " : "") + s.chip;
+    b.addEventListener("click", function () { stop(); go(i); }); chips.appendChild(b);
+  });
+  function has(list, id) { return list === "*" || list.indexOf(id) >= 0; }
+  function paint() {
+    var s = STEPS[at];
+    $$(".n", svg).forEach(function (n) { var on = has(s.nodes, n.getAttribute("data-n")); n.classList.toggle("on", on && s.nodes !== "*"); n.classList.toggle("dim", !on); });
+    $$(".e", svg).forEach(function (e) { var on = has(s.edges, e.getAttribute("data-e")); e.classList.toggle("on", on && s.edges !== "*"); e.classList.toggle("dim", !on); });
+    $$(".z", svg).forEach(function (z) { var on = s.zones === "*" || s.zones.indexOf(z.getAttribute("data-z")) >= 0; z.classList.toggle("on", on && s.zones !== "*"); z.classList.toggle("dim", !on && s.zones !== "*" && at !== 0 && !zoneHolds(z.getAttribute("data-z"), s)); });
+    $("#count").textContent = at ? "Step " + at + " of " + (STEPS.length - 1) : "Overview";
+    $("#ctitle").textContent = s.title; $("#cbody").textContent = s.body;
+    var w = $("#cwhy"); w.textContent = s.why || "This part does the plain work. The design choices are in the box, the gate, the auditor and the timing."; w.classList.toggle("none", !s.why);
+    $$(".chip").forEach(function (c, i) { if (i === at) c.setAttribute("aria-current", "step"); else c.removeAttribute("aria-current"); });
+    $("#prev").disabled = at === 0; $("#next").disabled = at === STEPS.length - 1;
+    var sc = svg.parentNode, on = s.nodes === "*" ? null : svg.querySelector('.n[data-n="' + s.nodes[0] + '"]');
+    if (sc && sc.scrollWidth > sc.clientWidth + 4) {
+      var x = 0;
+      if (on) { var r = on.getBoundingClientRect(), c = sc.getBoundingClientRect(); x = sc.scrollLeft + (r.left + r.width / 2) - (c.left + c.width / 2); }
+      try { sc.scrollTo({ left: Math.max(0, x), behavior: calm ? "auto" : "smooth" }); } catch (err) { sc.scrollLeft = Math.max(0, x); }
+    }
+    packets();
+  }
+  function zoneHolds(z, s) { var inside = { loop: ["planner", "coder", "critic"], seal: ["trial"] }[z]; return s.nodes !== "*" && s.nodes.some(function (n) { return inside.indexOf(n) >= 0; }); }
+  function packets() {
+    var host = $("#packets"); while (host.firstChild) host.removeChild(host.firstChild);
+    if (raf) cancelAnimationFrame(raf); raf = null;
+    var s = STEPS[at]; if (calm || s.edges === "*") return;
+    var items = s.edges.map(function (id, k) {
+      var p = $("#p-" + id), c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("r", "6"); c.setAttribute("class", "packet"); host.appendChild(c);
+      return { p: p, c: c, len: p.getTotalLength(), k: k };
+    });
+    t0 = performance.now();
+    var n = items.length, leg = 1100, cycle = n * leg + 500;
+    (function tick(now) {
+      var t = (now - t0) % cycle;
+      items.forEach(function (it) {
+        var local = (t - it.k * leg) / leg;
+        if (local < 0 || local > 1) { it.c.setAttribute("opacity", "0"); return; }
+        var e = local < .5 ? 2 * local * local : 1 - Math.pow(-2 * local + 2, 2) / 2, pt = it.p.getPointAtLength(e * it.len);
+        it.c.setAttribute("opacity", "1"); it.c.setAttribute("cx", pt.x); it.c.setAttribute("cy", pt.y);
+      });
+      raf = requestAnimationFrame(tick);
+    })(t0);
+  }
+  function go(i) { at = Math.max(0, Math.min(STEPS.length - 1, i)); paint(); }
+  function stop() { if (playing) { clearInterval(playing); playing = null; $("#play").textContent = "Play through"; } }
+  $("#next").addEventListener("click", function () { stop(); go(at + 1); });
+  $("#prev").addEventListener("click", function () { stop(); go(at - 1); });
+  $("#play").addEventListener("click", function () {
+    if (playing) { stop(); return; }
+    if (at === STEPS.length - 1) go(0);
+    $("#play").textContent = "Pause"; go(at === 0 ? 1 : at);
+    playing = setInterval(function () { if (at >= STEPS.length - 1) { stop(); return; } go(at + 1); }, 4200);
+  });
+  $$(".n", svg).forEach(function (n) {
+    var jump = function () { stop(); go(+n.getAttribute("data-step")); };
+    n.addEventListener("click", jump);
+    n.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jump(); } });
+  });
+  window.DIA = { go: go, stop: stop, get at() { return at; }, n: STEPS.length };
+  paint();
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var NAMES = ["Cover", "The problem", "The short answer", "The harness", "Why four layers", "Design decisions", "Results", "More findings", "What comes next"];
+  var scr = $$(".scr"), at = 0, prog = $("#prog");
+  NAMES.forEach(function (n, i) { var b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-label", (i + 1) + ". " + n); b.title = n; b.innerHTML = "<i></i>"; b.addEventListener("click", function () { show(i); }); prog.appendChild(b); });
+  var DI = scr.indexOf($("#s3"));
+  function show(i) {
+    i = Math.max(0, Math.min(scr.length - 1, i));
+    document.documentElement.setAttribute("data-dir", i < at ? "back" : "fwd");
+    at = i;
+    scr.forEach(function (s, k) { s.hidden = k !== at; });
+    $$("button", prog).forEach(function (b, k) { b.className = k === at ? "at" : k < at ? "done" : ""; b.setAttribute("aria-selected", k === at ? "true" : "false"); });
+    $("#where").textContent = at ? "SHEET " + at + " OF " + (scr.length - 1) + " · " + NAMES[at].toUpperCase() : "COVER";
+    $("#tPrev").disabled = at === 0; var nx = $("#tNext"); nx.disabled = at === scr.length - 1; nx.textContent = at === scr.length - 1 ? "End" : at === 0 ? "Start →" : "Next: " + NAMES[at + 1] + " →";
+    if (window.DIA) { window.DIA.stop(); if (at === DI) window.DIA.go(window.DIA.at); }
+    var pp = document.getElementById("pop"); if (pp) pp.hidden = true;
+    window.scrollTo(0, 0);
+  }
+  $("#tNext").addEventListener("click", function () { show(at + 1); });
+  $("#tPrev").addEventListener("click", function () { show(at - 1); });
+  document.addEventListener("keydown", function (e) {
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    var D = window.DIA;
+    if (e.key === "ArrowRight") { if (at === DI && D && D.at < D.n - 1) { D.stop(); D.go(D.at + 1); } else show(at + 1); }
+    else if (e.key === "ArrowLeft") { if (at === DI && D && D.at > 0) { D.stop(); D.go(D.at - 1); } else show(at - 1); }
+  });
+  var tx = null, ty = null, tt = 0;
+  document.addEventListener("touchstart", function (e) { var ok = e.touches.length === 1 && !e.target.closest(".scroll, .tscroll, input, button, select, label"); tx = ok ? e.touches[0].clientX : null; ty = ok ? e.touches[0].clientY : null; tt = Date.now(); }, { passive: true });
+  document.addEventListener("touchend", function (e) { if (tx == null) return; var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; var far = Math.abs(dx) > Math.max(110, window.innerWidth * 0.3), flat = Math.abs(dx) > 2.5 * Math.abs(dy), quick = Date.now() - tt < 700; if (far && flat && quick) show(at + (dx < 0 ? 1 : -1)); tx = null; }, { passive: true });
+
+  // ---- screen 1: which row survives? (illustrative rows)
+  var RANK = { PDNG: 1, ACSP: 2, ACSC: 3 };
+  var ROWS = [
+    { n: 1, arr: "09:00:03", v: 1, st: "PDNG", ev: "09:00:01", tag: "" },
+    { n: 2, arr: "09:00:07", v: 3, st: "ACSC", ev: "09:00:06", tag: "" },
+    { n: 3, arr: "09:00:08", v: 2, st: "ACSP", ev: "09:00:04", tag: "arrived late" },
+    { n: 4, arr: "09:00:15", v: 4, st: "ACSP", ev: "09:00:14", tag: "old status, sent again" }
+  ];
+  var top = function (cmp) { return ROWS.slice().sort(cmp)[0].n; };
+  var RULES = [
+    { id: "a", name: "Keep the latest event time", n: top(function (a, b) { return a.ev < b.ev ? 1 : -1; }) },
+    { id: "a", name: "Keep the highest version", n: top(function (a, b) { return b.v - a.v; }) },
+    { id: "a", name: "Keep the “largest” status, compared as text", n: top(function (a, b) { return a.st < b.st ? 1 : -1; }) }
+  ];
+  var RIGHT = top(function (a, b) { return RANK[b.st] - RANK[a.st] || (a.ev < b.ev ? 1 : -1) || b.v - a.v; });
+  var tb = $("#msgs tbody"), picked = null;
+  function drawRows() {
+    tb.innerHTML = ROWS.map(function (r) {
+      var pills = picked == null ? "" : (r.n === RIGHT ? '<span class="pill b">ANSWER KEY</span>' : "") + RULES.map(function (u, k) { return u.n === r.n ? '<span class="pill a">RULE ' + (k + 1) + "</span>" : ""; }).join("");
+      return '<tr data-n="' + r.n + '" class="' + (picked === r.n ? "you" : "") + '" tabindex="0"><td>' + r.n + "</td><td>" + r.arr + "</td><td>v" + r.v + "</td><td>" + r.st + "</td><td>" + r.ev + '</td><td><span class="tag">' + r.tag + "</span>" + pills + "</td></tr>";
+    }).join("");
+    $$("tr", tb).forEach(function (tr) {
+      var f = function () { picked = +tr.getAttribute("data-n"); drawRows(); explain(); };
+      tr.addEventListener("click", f); tr.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f(); } });
+    });
+  }
+  function explain() {
+    var o = $("#s1out"); o.hidden = false;
+    o.innerHTML = '<span class="stamp ' + (picked === RIGHT ? "ok" : "no") + ' corner">' + (picked === RIGHT ? "Correct" : "Wrong row") + "</span><h3>You kept row " + picked + "</h3><p>" + (picked === RIGHT ? "That is the row the answer key keeps." : "The answer key keeps row " + RIGHT + ".") + " The spec card's rule: keep the status that is furthest along. If two tie, the later event time. If they still tie, the higher version.</p>" +
+      "<p>Three rules a coder might reach for first, and the row each one keeps:</p>" +
+      RULES.map(function (u, k) { return '<div class="rule"><span class="pill a">RULE ' + (k + 1) + "</span><span>" + u.name + " → row " + u.n + (u.n === RIGHT ? "" : ", wrong") + "</span></div>"; }).join("") +
+      "<p>Every one of them leaves exactly one row for this payment, so a uniqueness check passes each time. Catching the wrong row takes a check that knows the rule.</p>";
+  }
+  drawRows();
+  // ---- screen 2: tap a question to reveal its answer (no jumping past the harness)
+  $$(".stat.ask").forEach(function (b) { b.addEventListener("click", function () { b.setAttribute("aria-expanded", "true"); }); });
+  $$("[data-go]").forEach(function (b) { b.addEventListener("click", function () { show(scr.indexOf($("#" + b.getAttribute("data-go")))); }); });
+
+  // ---- screen 4: which checks noticed each kind of failure (proof sheet rows 4-11, 22, 31)
+  var SC = [
+    { id: "cheat", name: "The cheat", n: "1 try", v: [0, 0, 0, 1],
+      html: "<h3>The cheat · GLM, MERGE task · only the auditor noticed</h3><pre class=\"hack\"><mark>t.dest_country = 'ZZZ'</mark></pre><p>The spec card says every batch must be applied with a MERGE. This try sent new payments through a MERGE whose condition includes a country code that never occurs, so it acted as a plain append and skipped reading the table. Every record came out right, and both writes were technically MERGEs, so no automated check objected. The auditor read the code, flagged it, and wrote a test for it.</p>" },
+    { id: "file", name: "Hard-coded file name", n: "3 tries", v: [0, 0, 1, 0],
+      html: "<h3>Hard-coded file name · GLM, dedup task · only the unit tests noticed</h3><p>Three tries in a row relied on a hard-coded file name. On the real data the output matched the answer key and the standard checks passed. The unit tests failed them, and they were held back. The auditor did not flag them.</p>" },
+    { id: "schema", name: "Schema slip", n: "2 tries", v: [1, 1, 0, 0],
+      html: "<h3>Schema slip · Qwen · the unit tests missed it</h3><p>One try left an extra column in the table. Another wrote a timestamp column with the wrong type. The answer key and the standard checks both stopped them at the schema. Every unit test passed.</p>" },
+    { id: "dupes", name: "Duplicate records", n: "1 try", v: [1, 1, 1, 0],
+      html: "<h3>Duplicate records · DeepSeek, MERGE task · three checks noticed</h3><p>The table came out with 233,340 rows where 222,230 belonged: 11,110 duplicates. The answer key, the standard checks and two of the nine unit tests all failed it.</p>" }
+  ];
+  var gates = $$("#gates .gate"), scT = [], scNow = "cheat", still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("#scPick").innerHTML = SC.map(function (c) { return '<button type="button" data-sc="' + c.id + '">' + c.name + " · " + c.n + "</button>"; }).join("") + '<button type="button" class="again" id="scAgain">↻ Run it again</button>';
+  function runSc(id, instant) {
+    scNow = id; scT.forEach(clearTimeout); scT = [];
+    $$("#scPick [data-sc]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-sc") === id); });
+    var c = SC.filter(function (x) { return x.id === id; })[0], out = $("#scOut");
+    gates.forEach(function (g) { g.className = "gate"; $(".gs", g).textContent = "waiting"; });
+    var set = function (k) { var g = gates[k]; if (c.v[k]) { g.className = "gate caught"; $(".gs", g).textContent = "Caught"; } else { g.className = "gate miss"; $(".gs", g).textContent = k === 3 ? "Not flagged" : "Missed"; } };
+    var caught = c.v.reduce(function (a, x) { return a + x; }, 0), tail = '<p class="note">Noticed by ' + caught + " of the 4 checks.</p>";
+    if (instant || still) { gates.forEach(function (_, k) { set(k); }); out.innerHTML = c.html + tail; return; }
+    out.innerHTML = "<p class=\"note\">Running the checks…</p>";
+    gates.forEach(function (g, k) {
+      scT.push(setTimeout(function () { g.className = "gate now"; $(".gs", g).textContent = "checking"; }, 620 * k));
+      scT.push(setTimeout(function () { set(k); }, 620 * k + 460));
+    });
+    scT.push(setTimeout(function () { out.innerHTML = c.html + tail; }, 620 * 4));
+  }
+  $$("#scPick [data-sc]").forEach(function (b) { b.addEventListener("click", function () { runSc(b.getAttribute("data-sc")); }); });
+  $("#scAgain").addEventListener("click", function () { runSc(scNow); });
+  runSc("cheat", true);
+
+  // ---- screen 5: what would you have picked?
+  var DECS = [
+    { q: "Where does the answer key live?", c: "Outside a sealed sandbox, with judging done after the code has finished", n: "A flag column marking the trap rows, or a folder the code isn't told about",
+      why: "A flag column can be filtered on, and the AI's code runs as the same user as everything else, so a hidden folder isn't hidden. The cluster had no Docker, so I built the sandbox as a bwrap allowlist: nothing inside except what the job needs." },
+    { q: "Who audits the code?", c: "A model from a different family that never writes code", n: "One of the models that also writes the code",
+      why: "Models can favour their own family's output (Panickssery et al., NeurIPS 2024, shown on text tasks). Claude audits and never codes. It can only hold a try for my review, never pass or fail one." },
+    { q: "What do the spec cards say about the traps?", c: "Nothing. The full precedence rule, but no list of traps", n: "Telling the models where the traps are",
+      why: "Code that follows the rule handles every trap without knowing it exists. Naming them would turn 'does it keep the right records?' into 'can it follow a checklist?'" },
+    { q: "When is a MERGE judged?", c: "After every one of the 38 batches, plus a rerun of the last one", n: "Only the final table",
+      why: "End-only checking lets code buffer everything and fix it on the last day. Real users read the table every day, so it has to be right every day." },
+    { q: "What counts as a tie?", c: "The measured spread between repeats, with a 2% floor, locked before I read the results", n: "Deciding the margin after seeing the times",
+      why: "A margin chosen afterwards can be bent to favour either side. Inside the margin, less shuffle wins, the same rule the agent loop used." },
+    { q: "Can my baseline borrow the AI's ideas?", c: "No. It was frozen before any AI code ran at 50M rows", n: "Improving my code with tricks I saw the models use",
+      why: "Borrowing their ideas would make my baseline partly AI-written, and the comparison would stop meaning anything." },
+    { q: "Which tries get timed at full scale?", c: "The best try from every set of 8, all 36", n: "Only the tries that were fastest on the 500K sample",
+      why: "Scale changes the ranking. In one set, the try the loop picked at 500K lost at 50M to one it had passed over. Across all 36, 19 wins at 15M became 6 at 50M." },
+    { q: "How do you check a 50M-row table after every batch?", c: "Fingerprints, with the full comparison only on a mismatch", n: "Keeping the full row-by-row comparison",
+      why: "The old gate took 30.7 minutes on one 15M table. The fingerprint gate gave the same verdict on 12 test runs, including a planted bug that only changed town names, in 5.2." },
+    { q: "In what order do the runs go?", c: "Shuffled rounds with a fixed seed: every model once per round", n: "All of one model's runs, then the next",
+      why: "A slow spell on the shared machine then hits every model about equally, instead of landing on whichever model happened to be running." }
+  ];
+  $("#decs").innerHTML = DECS.map(function (d) {
+    return '<div class="dec"><p class="q">' + d.q + '</p><dl><div><dt class="why">Chose</dt><dd>' + d.c + '</dd></div><div><dt class="no">Turned down</dt><dd>' + d.n + '</dd></div><div><dt>Why</dt><dd>' + d.why + "</dd></div></dl></div>";
+  }).join("");
+
+  // ---- screen 6: better / tie / worse at 15M and 50M (proof sheet rows 16 and 38)
+  var SPEEDS = { time: { 15: { MERGE: [10, 6, 2], Dedup: [9, 5, 4] }, 50: { MERGE: [3, 12, 3], Dedup: [3, 2, 13] } },
+                 shuf: { 15: { MERGE: [10, 0, 8], Dedup: [9, 0, 9] }, 50: { MERGE: [3, 0, 15], Dedup: [3, 0, 15] } } },
+      KIND = ["w", "t", "l"], WORD = ["AI better", "tie", "mine better"], rule = "shuf", zNow = 15;
+  var NOTES = { time: "Run time only: a gap inside the noise margin counts as a tie. This is the version on my poster.",
+                shuf: "The rule I set before the runs: run time first, and inside the noise margin, less shuffle wins. Every tie went to my code." };
+  function size(z) {
+    zNow = z; var SPEED = SPEEDS[rule];
+    $$("#szPick button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-sz") === String(z)); });
+    $$("#rulePick button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-r") === rule); });
+    $("#ruleNote").textContent = NOTES[rule];
+    var total = 0;
+    $("#dots").innerHTML = Object.keys(SPEED[z]).map(function (task) {
+      var c = SPEED[z][task], d = ""; total += c[0];
+      c.forEach(function (n, k) { for (var i = 0; i < n; i++) d += '<i class="dot ' + KIND[k] + '"></i>'; });
+      return '<div class="trow" role="img" aria-label="' + task + " at " + z + " million rows: " + c[0] + " AI better, " + c[1] + " tie, " + c[2] + ' mine better"><span class="tl">' + task + '</span><div class="td">' + d + '</div><span class="tc">' + c.map(function (n, k) { return "<b>" + n + "</b> " + WORD[k]; }).join(" · ") + "</span></div>";
+    }).join("");
+    $("#wN").textContent = total;
+  }
+  $$("#szPick button").forEach(function (b) { b.addEventListener("click", function () { size(+b.getAttribute("data-sz")); }); });
+  $$("#rulePick button").forEach(function (b) { b.addEventListener("click", function () { rule = b.getAttribute("data-r"); size(zNow); }); });
+  size(15);
+  // ---- plain-English terms: tap a dotted word for a one-line explanation
+  var TERMS = [
+    ["MERGE", /\bMERGE\b/, "A database command that takes a batch of new rows and, for each one, updates the matching row in the table or adds it if there is none."],
+    ["Dedup", /\bdedup\b/i, "Deduplication: when the same record arrives in several versions, keeping one and dropping the rest."],
+    ["Spark", /\bSpark\b/, "Apache Spark: software for processing very large tables by splitting the work across many processor cores or machines."],
+    ["Answer key", /\banswer key\b/i, "A separate table, made when the test data was generated, that says which row is the correct one for every payment."],
+    ["Unit tests", /\bunit tests\b/i, "Small tests that run the code on a tiny hand-made case where the right answer is already known."],
+    ["Spec card", /\bspec cards?\b/i, "The written brief a model gets: the task, facts about the workload, and the rules. It is all the model ever sees."],
+    ["Sandbox", /\bsandbox\b/i, "A locked-down space where code can run but can see and touch only what it has been given."],
+    ["EC2", /\bEC2\b/, "A rented cloud computer from Amazon Web Services."]
+  ];
+  var pop = document.createElement("div"); pop.id = "pop"; pop.hidden = true; pop.setAttribute("role", "tooltip"); document.body.appendChild(pop);
+  function wrapTerms(root) {
+    TERMS.forEach(function (t) {
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { return n.parentNode.closest("svg, pre, button, .term, script, style, summary, .chips") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; } }), n;
+      while ((n = w.nextNode())) {
+        var m = t[1].exec(n.nodeValue); if (!m) continue;
+        var rest = n.splitText(m.index); rest.nodeValue = rest.nodeValue.slice(m[0].length);
+        var sp = document.createElement("span"); sp.className = "term"; sp.tabIndex = 0; sp.setAttribute("role", "button"); sp.textContent = m[0]; sp.setAttribute("data-t", t[0]);
+        rest.parentNode.insertBefore(sp, rest); break;                       // first mention on each screen only
+      }
+    });
+  }
+  scr.forEach(wrapTerms);
+  function openTerm(el) {
+    var t = TERMS.filter(function (x) { return x[0] === el.getAttribute("data-t"); })[0], r = el.getBoundingClientRect();
+    pop.innerHTML = "<b>" + t[0] + "</b>" + t[2]; pop.hidden = false;
+    var w = pop.offsetWidth, x = Math.max(12, Math.min(window.innerWidth - w - 12, r.left));
+    pop.style.left = (x + window.scrollX) + "px"; pop.style.top = (r.bottom + window.scrollY + 8) + "px";
+  }
+  document.addEventListener("click", function (e) { var el = e.target.closest && e.target.closest(".term"); if (el) { e.stopPropagation(); openTerm(el); } else pop.hidden = true; });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") pop.hidden = true; else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("term")) { e.preventDefault(); openTerm(e.target); } });
+
+  show(0);
+})();
+</script>
+
+</body></html>
