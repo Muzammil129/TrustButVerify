@@ -35,25 +35,19 @@ A payment can arrive as several messages (pending, settled, repeated, late). The
 Each model plays a small team: planner, coder and critic. A separate, stronger model reviews every try.
 
 ```mermaid
-flowchart LR
-    I["Spec cards<br/>(task, data facts, rules)"] --> P[Planner]
+flowchart TD
+    I["Spec cards<br/>task · data facts · rules"] --> P[Planner]
     P --> C[Coder]
     C --> T{"Trial run<br/>first 2 batches"}
-    T -- "crash: fix,<br/>up to 3 times" --> C
-    T -- ok --> S
-
-    subgraph S["Sandbox (no internet, no answers)"]
-        R["Run the code<br/>on the full data"]
-    end
-
-    S --> G["Measurement gate<br/>answer key · standard checks · unit tests"]
+    T -- "crash: fix, up to 3 times" --> C
+    T -- ok --> R["Sandbox run<br/>full data · no internet · no answer key"]
+    R --> G["Measurement gate<br/>answer key · standard checks · unit tests"]
     G --> K[Critic]
-    K -- "next try · 8 tries per run" --> P
-    K -. "notes" .-> A
-
-    A["Auditor<br/>(Claude Opus)"] -. "reads every try's code" .-> R
-    A -. "review notes" .-> P
-    A -. "review notes" .-> K
+    K -- notes --> A["Auditor · Claude Opus<br/>reads the code of every try"]
+    A -- "review notes" --> P
+    A -- "review notes" --> K
+    K -- "next try · 8 per run" --> P
+    K -. "best of 8" .-> E["Timed on AWS EC2<br/>15M and 50M rows · 3 repeats"]
 ```
 
 - **Planner** reads the spec cards and decides an approach.
