@@ -2,7 +2,7 @@
 
 **Can AI-written data code be trusted to keep the correct payment records, and when it is correct, does it perform better than an engineer's hand-tuned code?**
 
-**▶ [Interactive walkthrough]([https://claude.ai/artifact/DhVk5zM95yYiLKqD9RDXfj](https://claude.ai/artifact/DhVk5zM95yYiLKqD9RDXfj))** · about 4 minutes, no setup: the problem, the harness, which check caught which failure, and the results.
+**▶ [Interactive walkthrough](https://claude.ai/artifact/DhVk5zM95yYiLKqD9RDXfj)** · about 4 minutes, no setup: the problem, the harness, which check caught which failure, and the results.
 
 This repository holds the evaluation harness from my MSc Major Research Project (Big Data Analytics, Trent University). Three large language models wrote PySpark / Delta Lake code for two everyday payments-pipeline jobs. Every attempt ran in a sandbox and was checked against a hidden answer key, standard data checks, unit tests and a separate AI auditor. The best attempts were then timed against hand-tuned code at 15 million and 50 million rows.
 
