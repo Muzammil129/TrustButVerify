@@ -2,6 +2,8 @@
 
 **Can AI-written data code be trusted to keep the correct payment records, and when it is correct, does it perform better than an engineer's hand-tuned code?**
 
+**▶ [Interactive walkthrough](https://claude.ai/artifact/DhVk5zM95yYiLKqD9RDXfj)** · about 4 minutes, no setup: the problem, the harness, which check caught which failure, and the results.
+
 This repository holds the evaluation harness from my MSc Major Research Project (Big Data Analytics, Trent University). Three large language models wrote PySpark / Delta Lake code for two everyday payments-pipeline jobs. Every attempt ran in a sandbox and was checked against a hidden answer key, standard data checks, unit tests and a separate AI auditor. The best attempts were then timed against hand-tuned code at 15 million and 50 million rows.
 
 ## Results at a glance
@@ -159,6 +161,15 @@ Paths and binaries are read from environment variables:
 | `MRP_HOME` | Folder that contains `mrp/` (defaults to `$HOME`) |
 | `PI_BIN` | Path to the Pi binary (defaults to `pi`) |
 | `QWEN_MODEL` | Served model name for the self-hosted Qwen |
+
+---
+
+## Next steps
+
+- **Trace the slowdown at scale.** Read the Spark event logs of the AI's MERGE picks at 50M rows stage by stage, against the baseline, to measure how much of their extra run time came from the extra shuffle.
+- **Analyse the models' choices.** Classify the methods behind the 36 picks and follow each critic suggestion to cut shuffle through to the next try's result.
+- **Audit without a model.** Check every MERGE's Delta commit history (condition and row counts) against the answer key, so a shortcut with correct output is caught by a deterministic check as well as by the auditor.
+- **Feedback at scale.** Run the agent loop on 15M or 50M rows instead of 500K.
 
 ---
 
