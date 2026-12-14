@@ -252,7 +252,7 @@ Look for `"passed": false`, with `wrong_winner` above 0 in the `gate` part.
 
 ## Limitations
 
-- My baseline is one engineer's tuning, done at 500K rows like the AI's, not the best code possible.
+- My baseline is one engineer's tuning, not the best code possible. It was tuned at 500K rows like the AI's, and the final version was settled at 50M rows.
 - The data is synthetic, built to a design, not taken from real payments.
 - Two tasks, three models, two spec cards, three repeats each. A small study.
 - The spec cards were adjusted lightly after the pilots.
