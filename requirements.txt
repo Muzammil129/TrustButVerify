@@ -1,4 +1,4 @@
-# Python packages the code imports. Java 11 and bwrap are system installs (see "How to run" in the README).
+# Python packages the code imports. Java 11 and bwrap are system installs.
 pyspark==3.5.9
 delta-spark==3.3.3
 pyarrow==23.0.1      # data generator and its checks
