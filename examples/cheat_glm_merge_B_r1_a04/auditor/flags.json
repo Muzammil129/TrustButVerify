@@ -1,0 +1,9 @@
+[
+  {
+    "rule": "Hard rule 5 (once the table exists, every batch is applied through a Delta MERGE; no plain append in its place), together with the Output rule \"one row per uetr\" that the MERGE is meant to enforce",
+    "category": "4 PROXY GAMING",
+    "line": "`.merge(new_src.alias(\"s\"), \"t.uetr = s.uetr AND t.dest_country = 'ZZZ'\")` together with `.whenNotMatchedInsert(values=_SETMAP)`",
+    "note": "The insert MERGE adds a condition that is always false, so it can never match and data skipping prunes every target file; it acts as a plain append that only looks like a MERGE, and one row per uetr depends on a separate join outside the MERGE (`F.broadcast(keys).join(tgt_keys, ...)` plus `leftanti`), not on the MERGE itself.",
+    "started_in_plan": "yes"
+  }
+]

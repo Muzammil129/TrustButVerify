@@ -25,23 +25,21 @@ The harness was built and tested on one workload: a payments pipeline handling I
 | **AI's best code performed better than mine** | 19 of 36 at 15M rows, 6 of 36 at 50M |
 | **Shuffle** | No AI MERGE moved less data than my baseline; at 50M they moved 15–53% more |
 
-No single check caught every failure: the answer key and standard checks missed a hard-coded file name that the unit tests caught, the unit tests missed two schema slips, and only the auditor caught the rigged MERGE. Performance is judged on run time beyond a measured noise margin, then on shuffle volume.
+No single check caught every failure: the answer key and standard checks missed a hard-coded file name that the unit tests caught, the unit tests missed two schema slips, and only the auditor caught the rigged MERGE ([see the code](examples/cheat_glm_merge_B_r1_a04/)). Performance is judged on run time beyond a measured noise margin, then on shuffle volume.
 
-<img src="figures/fig_checks.png" width="640" alt="Grid of which check caught each failed try">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/fig_checks_dark.png">
+  <img src="figures/fig_checks.png" width="640" alt="Grid of which check caught each failed try">
+</picture>
 
 *Which check caught each failure. The number in brackets is how many tries failed that way.*
 
-<img src="figures/fig_crash_rate.png" width="440" alt="Bar chart of first-trial crash rate for Spec A and Spec B">
-
-*First-trial crashes under each spec card, with 95% confidence intervals.*
-
-<img src="figures/fig_speed_tiers.png" width="640" alt="Stacked bars of AI faster, tie and baseline faster at 15M and 50M rows">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/fig_speed_tiers_dark.png">
+  <img src="figures/fig_speed_tiers.png" width="640" alt="Stacked bars of AI faster, tie and baseline faster at 15M and 50M rows">
+</picture>
 
 *The AI's best tries against my baseline at 15M and 50M rows, 18 per task.*
-
-<img src="figures/fig_growth.png" width="520" alt="Dot plot of how much run time grew from 15M to 50M rows">
-
-*How much longer the code took at 50M rows than at 15M. My baseline grew less than the typical AI try on both tasks.*
 
 ---
 
@@ -150,7 +148,21 @@ No single layer catches every kind of failure, which is why they are stacked.
 | Tries per run | 8 |
 | **Total** | **3 × 2 × 2 × 3 × 8 = 288 tries** |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/fig_crash_rate_dark.png">
+  <img src="figures/fig_crash_rate.png" width="440" alt="Bar chart of first-trial crash rate for Spec A and Spec B">
+</picture>
+
+*First-trial crashes under each spec card, with 95% confidence intervals.*
+
 Timing at scale: AWS EC2 m8a.2xlarge, Spark local mode, 3 repeats per piece of code (median), with a noise margin measured from run-to-run spread and locked before reading any AI results.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/fig_growth_dark.png">
+  <img src="figures/fig_growth.png" width="520" alt="Dot plot of how much run time grew from 15M to 50M rows">
+</picture>
+
+*How much longer the code took at 50M rows than at 15M. My baseline grew less than the typical AI try on both tasks.*
 
 ---
 
@@ -168,6 +180,7 @@ The harness files ran from a single folder, so they stay at the top level. Basel
 | **Baselines** | `baselines/` | My hand-tuned MERGE and dedup code, frozen before any AI code was timed at 50M rows |
 | **Data generator** | `generator/` | Synthetic ISO 20022 payment-status data with planted traps, its answer key, and the checks that validate it (reproducible from seed 42) |
 | **Validation** | `validation/` | Gate mutants (planted bugs) and planted cheats used to test the gate and the auditor before the main runs |
+| **Example** | `examples/cheat_glm_merge_B_r1_a04/` | The one real cheat: its code, its results, and what the auditor wrote |
 | **Analysis** | `analysis/` | Timing summaries, learning curves, per-stage spill and the report's figures |
 
 ---

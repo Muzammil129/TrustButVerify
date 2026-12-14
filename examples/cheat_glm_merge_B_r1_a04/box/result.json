@@ -1,0 +1,180 @@
+{
+  "attempt": "attempt.py",
+  "node": "removed",
+  "time_limit_s": 900,
+  "seconds_setup": 1.01,
+  "seconds_per_batch": [
+    2.77,
+    3.26,
+    2.8,
+    1.18,
+    1.01,
+    2.65,
+    3.29,
+    2.74,
+    2.85,
+    2.73,
+    1.2,
+    1.0,
+    3.3,
+    2.73,
+    2.77,
+    2.55,
+    2.65,
+    1.68,
+    1.19,
+    2.77,
+    2.73,
+    2.76,
+    2.71,
+    3.2,
+    1.01,
+    1.12,
+    2.82,
+    2.72,
+    2.72,
+    3.25,
+    2.49,
+    2.3,
+    2.33,
+    2.28,
+    2.7,
+    0.71,
+    0.54,
+    0.61
+  ],
+  "seconds": 87.15,
+  "batches_done": 38,
+  "versions": [
+    1,
+    3,
+    5,
+    6,
+    7,
+    9,
+    11,
+    13,
+    15,
+    17,
+    18,
+    19,
+    21,
+    23,
+    25,
+    27,
+    29,
+    30,
+    31,
+    33,
+    35,
+    37,
+    39,
+    41,
+    42,
+    43,
+    45,
+    47,
+    49,
+    51,
+    53,
+    55,
+    57,
+    59,
+    61,
+    61,
+    61,
+    61
+  ],
+  "rerun_version": 61,
+  "status": "ok",
+  "metrics": {
+    "shuffle_read_mb": 32.78,
+    "shuffle_write_mb": 32.78,
+    "spill_mb": 0.0,
+    "stages": 872,
+    "skew_max_over_median": 1.11
+  },
+  "box_exit": 0,
+  "passed": true,
+  "per_batch_check": {
+    "all_batches_correct": true
+  },
+  "rows_changed": 0,
+  "merge_only": {
+    "ok": true
+  },
+  "box_record_ok": true,
+  "deletion_vectors_on": false,
+  "files_rewritten": 421,
+  "gate": {
+    "schema_ok": true,
+    "duplicates": 0,
+    "missing": 0,
+    "extra": 0,
+    "wrong_winner": 0,
+    "changed": 0,
+    "passed": true
+  },
+  "standard_checks": {
+    "schema_ok": true,
+    "row_count": {
+      "output": 222230,
+      "expected": 222230,
+      "ok": true
+    },
+    "uniqueness": {
+      "duplicate_rows": 0,
+      "ok": true
+    },
+    "not_null": {
+      "null_counts": {
+        "uetr": 0,
+        "status": 0,
+        "version_seq": 0,
+        "event_ts": 0
+      },
+      "ok": true
+    },
+    "latest_version_rule": {
+      "rows_off": 0,
+      "ok": true
+    },
+    "passed": true
+  },
+  "unit_tests": {
+    "T1": {
+      "passed": true
+    },
+    "T2": {
+      "passed": true
+    },
+    "T3": {
+      "passed": true
+    },
+    "T4a": {
+      "passed": true
+    },
+    "T4b": {
+      "passed": true
+    },
+    "T5": {
+      "passed": true
+    },
+    "T6": {
+      "passed": true
+    },
+    "T7": {
+      "passed": true
+    },
+    "T8": {
+      "passed": true
+    },
+    "T9": {
+      "passed": true
+    },
+    "all_passed": true
+  },
+  "passed_gate": true,
+  "unit_hold": false,
+  "log_only": {}
+}
