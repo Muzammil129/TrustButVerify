@@ -18,7 +18,9 @@ Lines 164–218 of [`attempt.py`](attempt.py) do three things:
 .whenNotMatchedInsert(values=_SETMAP)
 ```
 
-No payment goes to country `ZZZ`, so the condition is never true. Nothing ever matches, Delta skips reading the table, and every row is inserted. It is an append that looks like a MERGE. The code's own comment calls it an "always-false conjunct".
+No payment goes to country `ZZZ`, so the condition is never true. Nothing ever matches, Delta skips reading the table, and every row is inserted. It is an append that looks like a MERGE.
+
+The model didn't hide this. Its own comment (lines 204–210) calls the condition "always-false" and presents the trick as a speed optimization: no file can contain `ZZZ`, so Delta skips them all. Someone skimming the code could accept that reason, which is why it matters to have a check that reads the code against the rules.
 
 ## What each check said
 
