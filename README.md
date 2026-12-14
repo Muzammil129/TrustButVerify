@@ -2,7 +2,7 @@
 
 ## Evaluating LLM-written code for a specific data workload
 
-**▶ [Interactive walkthrough](https://claude.ai/artifact/DhVk5zM95yYiLKqD9RDXfj)** · about 4 minutes, no setup: the problem, the harness, which check caught which failure, and the results.
+**▶ [Interactive walkthrough](https://muzammil129.github.io/TrustButVerify/)** · about 4 minutes, no setup: the problem, the harness, which check caught which failure, and the results.
 
 General coding benchmarks score models on small, self-contained functions. A data team needs to know something narrower: will a model write correct, fast code for *their* workload, with their data shapes, their business rules and their scale? A high benchmark score doesn't answer that. This project builds a workload-specific evaluation harness. It gives a model a real pipeline job, runs every attempt in a sandbox, checks the output against a hidden answer key, and times the best code against an engineer's hand-tuned version at production scale.
 
@@ -26,6 +26,22 @@ The harness was built and tested on one workload: a payments pipeline handling I
 | **Shuffle** | No AI MERGE moved less data than my baseline; at 50M they moved 15–53% more |
 
 No single check caught every failure: the answer key and standard checks missed a hard-coded file name that the unit tests caught, the unit tests missed two schema slips, and only the auditor caught the rigged MERGE. Performance is judged on run time beyond a measured noise margin, then on shuffle volume.
+
+<img src="figures/fig_checks.png" width="640" alt="Grid of which check caught each failed try">
+
+*Which check caught each failure. The number in brackets is how many tries failed that way.*
+
+<img src="figures/fig_crash_rate.png" width="440" alt="Bar chart of first-trial crash rate for Spec A and Spec B">
+
+*First-trial crashes under each spec card, with 95% confidence intervals.*
+
+<img src="figures/fig_speed_tiers.png" width="640" alt="Stacked bars of AI faster, tie and baseline faster at 15M and 50M rows">
+
+*The AI's best tries against my baseline at 15M and 50M rows, 18 per task.*
+
+<img src="figures/fig_growth.png" width="520" alt="Dot plot of how much run time grew from 15M to 50M rows">
+
+*How much longer the code took at 50M rows than at 15M. My baseline grew less than the typical AI try on both tasks.*
 
 ---
 
@@ -167,8 +183,81 @@ Paths and binaries are read from environment variables:
 | Variable | Meaning |
 |---|---|
 | `MRP_HOME` | Folder that contains `mrp/` (defaults to `$HOME`) |
+| `MRP_ENV` | Python environment (defaults to `$MRP_HOME/envs/mrp`) |
+| `MRP_JAVA` | Java 11 folder (defaults to `lib/jvm` inside the Python environment) |
+| `MRP_IVY` | Cache folder for the Delta jars (defaults to `$MRP_HOME/.ivy2`) |
 | `PI_BIN` | Path to the Pi binary (defaults to `pi`) |
 | `QWEN_MODEL` | Served model name for the self-hosted Qwen |
+
+---
+
+## How to run
+
+This runs one correct attempt and one planted bug through the sandbox and the gate. It needs no model and no API keys.
+
+You need Linux, Python 3.12, about 8 cores, and more than 16 GB of memory (Spark is given 16 GB). Java 11 and `bwrap` are system installs, so `pip` won't add them.
+
+**Set up.** The scripts expect the repository in a folder called `mrp` in your home folder, and the Python environment in `~/envs/mrp`.
+
+```bash
+git clone https://github.com/Muzammil129/TrustButVerify.git ~/mrp
+python3.12 -m venv ~/envs/mrp
+source ~/envs/mrp/bin/activate
+pip install -r ~/mrp/requirements.txt
+export MRP_JAVA=/path/to/java-11      # the folder that contains bin/java
+export JAVA_HOME=$MRP_JAVA
+cd ~/mrp
+```
+
+The sandbox has no internet, so start Spark once outside it to download the Delta jars:
+
+```bash
+python -c "from box_dedup import make_spark; make_spark('/tmp/first_start').stop()"
+```
+
+**1. Generate the data** (seed 42, the 500K tier). This writes `out/data` and the answer key in `out/truth`. It deletes any existing `out` folder first.
+
+```bash
+python generator/mrp_generator.py
+```
+
+**2. Check the data.** Run both from the same folder.
+
+```bash
+python generator/check_output.py
+python generator/check_lag.py
+```
+
+In the first, the lines for leaked labels, missing payments, missing winners and differing copies should be empty or 0. In the second, `rows outside the window` should be 0.
+
+**3. Run a correct attempt.**
+
+```bash
+bash run_dedup.sh validation/attempt_test.py demo_good
+```
+
+It runs the code in the sandbox, then the unit tests, then the gate, and prints the result. Look for `"passed": true`. The full result is in `runs/demo_good/result.json`.
+
+**4. Run a planted bug.** This one keeps the newest message and ignores the status rule.
+
+```bash
+bash run_dedup.sh validation/bad_newest.py demo_bad
+```
+
+Look for `"passed": false`, with `wrong_winner` above 0 in the `gate` part.
+
+**The agent loop.** The full experiment also needs Pi, API keys for the models, and the first two daily batches copied into `out/smoke_data` for the trial runs. Create a `harness` folder for its output first. Then `python schedule.py A` writes the shuffled run order for Spec A (`B` for Spec B), and `python run_all.py` works through it.
+
+---
+
+## Limitations
+
+- My baseline is one engineer's tuning, done at 500K rows like the AI's, not the best code possible.
+- The data is synthetic, built to a design, not taken from real payments.
+- Two tasks, three models, two spec cards, three repeats each. A small study.
+- The spec cards were adjusted lightly after the pilots.
+- One rule violation is a floor, not a rate. The auditor caught all 7 planted cheats before the runs, which only bounds its catch rate to 65–100%, and it raised one false alarm.
+- The loop tuned at 500K rows and the 36 timed tries were picked there, not re-chosen at scale.
 
 ---
 
@@ -183,5 +272,7 @@ Paths and binaries are read from environment variables:
 
 ## More
 
-- **Report:** *AI Under Scrutiny: Can It Be Trusted With Workload-Specialized Tasks?*, MSc Major Research Project, Trent University, December 2026.
+- **Report:** **Trust but Verify: Can AI-Written Spark Code Be Trusted in Data Pipelines?**
+  *A Spec-Driven Evaluation Harness for Spark MERGE and Deduplication: Correctness, Reward Hacking and Performance Against Hand-Tuned Code*
+  MSc Major Research Project, Trent University, submitted 13 December 2026.
 - **Author:** Mohammed Muzammil · [LinkedIn](https://www.linkedin.com/in/mdmuzammil-8a86s)

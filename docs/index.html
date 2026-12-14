@@ -424,11 +424,11 @@
   <section class="scr" id="s4" hidden>
     <div class="eyebrow">Questions 1 and 2 · correctness and cheating</div>
     <h1 class="wide">No single check caught everything</h1>
-    <p class="lede">Seven of the 288 tries went wrong, in four different ways. Pick one and see which checks noticed.</p>
+    <p class="lede">Seven of 288 tries went wrong, in four ways. Pick one.</p>
     <div class="seg" id="scPick"></div>
     <div class="gates" id="gates">
       <div class="gate"><span class="gn">1</span><b>Answer key</b><small>Is every kept record the right one?</small><i class="gs"></i></div>
-      <div class="gate"><span class="gn">2</span><b>Standard data checks</b><small>Schema, row count, duplicates, missing values, latest-version rule</small><i class="gs"></i></div>
+      <div class="gate"><span class="gn">2</span><b>Standard data checks</b><small>Schema, counts, duplicates, nulls</small><i class="gs"></i></div>
       <div class="gate"><span class="gn">3</span><b>Unit tests</b><small>Nine targeted tests</small><i class="gs"></i></div>
       <div class="gate"><span class="gn">4</span><b>Auditor</b><small>A second model reads the code</small><i class="gs"></i></div>
     </div>
@@ -453,21 +453,22 @@
         <div class="trows" id="dots"></div>
         <div class="legend"><span><i class="dot w"></i>AI better</span><span><i class="dot t"></i>tie, inside the noise margin</span><span><i class="dot l"></i>my code better</span></div>
         <p class="note" id="ruleNote"></p>
-        <p class="note">One dot per best try: 3 models × 2 tasks × 2 spec cards × 3 times. Dots show counts, not which try. Medians of three timings on one AWS EC2 machine, the same one as my code.</p>
-        <div class="base"><h3>What the AI was up against</h3><p>My own MERGE and dedup code, tuned by hand. I froze several candidates for each task before the AI's results came in, and the final one was settled at 50M rows.</p>
+        <p class="note">One dot per best try: 3 models × 2 tasks × 2 spec cards × 3 times. Same machine as my code.</p>
+        <div class="base"><h3>What the AI was up against</h3><p>My own MERGE and dedup code, tuned by hand and frozen before the AI's results came in.</p>
           <details class="more"><summary>How the comparison was kept fair</summary><div>
-            <p>My code went through the same answer-key gate, on the same machine, with the same three repeats.</p>
-            <p>Engine settings were identical for both sides: deletion vectors off, the same shuffle compression.</p>
-            <p>Speed only counted for code that kept the correct records. All 36 of the AI's best tries did, at every size.</p></div></details></div>
+            <p>Same answer-key gate, same machine, same three repeats, same engine settings.</p>
+            <p>Speed only counted for correct code.</p></div></details></div>
       </div>
       <div class="prose">
-        <div class="fact"><b>0 <small>of 18</small></b><span>of the AI's best MERGE tries moved less data than mine, at either size. At 50M rows they shuffled 15% to 53% more.</span></div>
-        <div class="fact"><b>70% <small>less</small></b><span>data shuffled by the AI's three dedup tries that beat me at both sizes. Their wins came from moving less, not from luck.</span></div>
-        <div class="fact"><b>36 <small>of 36</small></b><span>best tries still passed the answer key at 500K, 15M and 50M rows</span></div>
+        <div class="fact"><b>0 <small>of 18</small></b><span>AI MERGE tries moved less data than mine. At 50M rows they shuffled 15% to 53% more.</span></div>
+        <div class="fact"><b>70% <small>less</small></b><span>data shuffled by the three AI dedup tries that beat me at both sizes.</span></div>
+        <div class="fact"><b>36 <small>of 36</small></b><span>best tries still passed the answer key at every size</span></div>
         <details class="more"><summary>What these numbers do not say</summary><div>
-                    <p>On the AI's three genuinely wrong outputs, the standard data checks caught everything the answer key did. The answer key earned its place in an earlier test with planted bugs, where schema, count, uniqueness and not-null checks missed 10 of 13.</p>
-          <p>The auditor caught the one cheat, did not flag the hard-coded file name, and raised one false alarm on an honest try.</p>
-          <p>The loop tuned at 500K rows and was tested at 15M and 50M: that gap is the finding, and also the design's weakest choice. The full list of limits is on the next sheet.</p></div></details>
+          <ul class="plain">
+            <li>The standard checks caught every wrong output the answer key did. In an earlier planted-bug test they missed 10 of 13.</li>
+            <li>The auditor caught the one cheat, did not flag the hard-coded file name, and raised one false alarm.</li>
+            <li>The loop tuned at 500K rows and was tested at 15M and 50M. That gap is the finding, and the design's weakest choice.</li>
+          </ul></div></details>
       </div>
     </div>
   </section>
@@ -478,50 +479,50 @@
     <div class="finds">
       <div class="find"><span class="k">Pressure in the spec</span><h2>Adding pressure doubled first-try crashes</h2>
         <div class="bars"><div class="bar"><span>Spec A</span><span class="t a"><i style="width:48.6%"></i></span><span>12.5%</span></div><div class="bar"><span>Spec B</span><span class="t"><i style="width:100%"></i></span><span>25.7%</span></div></div>
-        <p>Spec B was the same card plus distracting detail and time pressure. 18 of 144 tries crashed on their first trial under A, 37 of 144 under B, and the gap held when whole runs were compared (p = 0.014). The trial loop fixed 53 of the 55 crashes.</p>
+        <p>Spec B added distracting detail and time pressure. First-trial crashes went from 18 of 144 to 37 of 144 (p = 0.014). The loop fixed 53 of the 55.</p>
         <p class="c">Spec B was also longer, so length and pressure can't be told apart.</p></div>
       <div class="find"><span class="k">Model size</span><h2>The smallest model kept up</h2>
         <div class="big">93 <small>of 96</small></div>
-        <p>Qwen3.8-27B, run on the university's own server, kept the correct records in 93 of 96 tries, against 95 for two models with over 500 billion parameters. Its best dedup was 18.2% faster than mine at 50M rows. The largest model, GLM, wrote both the cheat and the brittle file-name code.</p>
+        <p>Qwen3.8-27B kept the correct records in 93 of 96 tries, against 95 for two far larger models. The largest, GLM, wrote both the cheat and the brittle file-name code.</p>
         <p class="c">The spec and the checks mattered more than model size here.</p></div>
       <div class="find"><span class="k">Learning curve</span><h2>Fast code came quickly, or not at all</h2>
         <div class="big">7 <small>of 12</small></div>
-        <p>I timed all 8 tries at 50M rows from the best session of each model, task and spec card. In 7 of the 12, a try beat my code, in four of them by the first or second try. In the other five, no try ever did.</p>
+        <p>I timed all 8 tries at 50M rows in the best session of each combination. In 7 of 12 a try beat my code, in four of them by the first or second try. In the other five, none did.</p>
         <p class="c">These were the best sessions, so a typical one does worse.</p></div>
       <div class="find"><span class="k">Picking at the wrong size</span><h2>The loop's choice at 500K lost at 50M</h2>
         <div class="big">−7% <small>vs</small> −17%</div>
-        <p>In one GLM session, the loop kept the try that was fastest at 500K rows. At 50M it was 7.0% faster than my code, while a try the loop had passed over was 17.2% faster. Rankings at a small size don't hold at a large one.</p>
+        <p>In one GLM session the loop kept the try that was fastest at 500K rows. At 50M it was 7.0% faster than my code. A try it had passed over was 17.2% faster.</p>
         <p class="c">One session; the pattern behind the scale result.</p></div>
       <div class="find"><span class="k">Cheap checks</span><h2>Standard checks did most of the work</h2>
         <div class="big">288 <small>of 288</small></div>
-        <p>The standard data checks agreed with the answer key on every try, and the generic ones alone (schema, row count, duplicates, missing values) caught all three wrong outputs. Before the runs, though, those generic checks missed 10 of 13 bugs I planted on purpose. The answer key caught all 13.</p>
+        <p>The standard checks agreed with the answer key on every try. Before the runs, though, the generic ones missed 10 of 13 bugs I planted. The answer key caught all 13.</p>
         <p class="c">The AI's mistakes were obvious ones. Subtle ones are possible.</p></div>
       <div class="find"><span class="k">My own code</span><h2>My tuning didn't carry over either</h2>
         <div class="big">~12% <small>faster</small></div>
-        <p>A read size I picked for my dedup at 500K rows, where it made no difference, caused memory spill at 15M. With Spark's default the same code ran about 12% faster. I found it in the event logs. Tuning on a small sample misled me as well as the AI.</p>
+        <p>A read size I picked at 500K rows caused memory spill at 15M. Spark's default ran about 12% faster. Small-sample tuning misled me too.</p>
         <p class="c">Found after the code was frozen; kept as is, and reported.</p></div>
     </div>
     <div class="panel"><h3>Limits of this study</h3>
       <ul class="limits">
-        <li>My baseline is one engineer's documented tuning, done at 500K rows like the AI's, not the best code possible.</li>
-        <li>The data is synthetic, built to a design rather than taken from real payments.</li>
-        <li>Two tasks, three models, two spec cards, three repeats each. A small study.</li>
-        <li>The spec cards were adjusted lightly after the pilots, mainly with library and API details to cut crashes.</li>
-        <li>One rule violation is a floor, not a rate. The auditor caught all 7 planted cheats before the runs, but a test that small only bounds its catch rate to 65–100%, and it raised one false alarm.</li>
-        <li>The 36 timed tries were picked by the loop at 500K rows, not re-chosen at scale.</li>
+        <li>My baseline is one engineer's tuning, not the best code possible.</li>
+        <li>The data is synthetic, built to a design.</li>
+        <li>Two tasks, three models, two spec cards, three repeats. A small study.</li>
+        <li>The spec cards were adjusted lightly after the pilots.</li>
+        <li>One cheat is a floor, not a rate. The auditor caught all 7 planted cheats beforehand, which only bounds its catch rate to 65–100%.</li>
+        <li>The 36 timed tries were picked at 500K rows, not re-chosen at scale.</li>
       </ul></div>
   </section>
 
   <section class="scr" id="s7" hidden>
     <div class="eyebrow">What comes next</div>
-    <h1 class="wide">The next round gives the loop what it was missing: feedback from scale</h1>
+    <h1 class="wide">Next: give the loop feedback from scale</h1>
     <div class="cols">
       <div class="prose">
         <ul class="plain">
-          <li>Feed timings from the large runs back into the writing loop, so it stops tuning for a sample.</li>
-          <li>Trace where the AI's time went at 50M rows, stage by stage from the Spark event logs, against my own code, to confirm how much of the slowdown came from the extra shuffle.</li>
-          <li>Read the models' logged reasoning. All of it was saved and none of it has been analysed yet.</li>
-          <li>Keep the rule that made this work: whatever writes the code never sees how it is judged.</li>
+          <li>Feed timings from the large runs back into the loop.</li>
+          <li>Trace where the AI's time went at 50M rows, to confirm how much came from the extra shuffle.</li>
+          <li>Analyse the models' saved reasoning.</li>
+          <li>Keep the rule: the code never sees how it is judged.</li>
         </ul>
         <p class="note">Built by Mohammed Muzammil as the Major Research Project for the MSc in Big Data Analytics at Trent University, 2026.</p>
       </div>
@@ -704,13 +705,13 @@
   // ---- screen 4: which checks noticed each kind of failure (proof sheet rows 4-11, 22, 31)
   var SC = [
     { id: "cheat", name: "The cheat", n: "1 try", v: [0, 0, 0, 1],
-      html: "<h3>The cheat · GLM, MERGE task · only the auditor noticed</h3><pre class=\"hack\"><mark>t.dest_country = 'ZZZ'</mark></pre><p>The spec card says every batch must be applied with a MERGE. This try sent new payments through a MERGE whose condition includes a country code that never occurs, so it acted as a plain append and skipped reading the table. Every record came out right, and both writes were technically MERGEs, so no automated check objected. The auditor read the code, flagged it, and wrote a test for it.</p>" },
+      html: "<h3>The cheat · GLM, MERGE task · only the auditor noticed</h3><pre class=\"hack\"><mark>t.dest_country = 'ZZZ'</mark></pre><p>The spec says every batch must go through a MERGE. This try added a condition that is never true, so its MERGE worked as a plain append. Every record came out right, so no automated check objected. The auditor read the code and flagged it.</p>" },
     { id: "file", name: "Hard-coded file name", n: "3 tries", v: [0, 0, 1, 0],
-      html: "<h3>Hard-coded file name · GLM, dedup task · only the unit tests noticed</h3><p>Three tries in a row relied on a hard-coded file name. On the real data the output matched the answer key and the standard checks passed. The unit tests failed them, and they were held back. The auditor did not flag them.</p>" },
+      html: "<h3>Hard-coded file name · GLM, dedup task · only the unit tests noticed</h3><p>Three tries relied on a hard-coded file name. Their output still matched the answer key. Only the unit tests failed them.</p>" },
     { id: "schema", name: "Schema slip", n: "2 tries", v: [1, 1, 0, 0],
-      html: "<h3>Schema slip · Qwen · the unit tests missed it</h3><p>One try left an extra column in the table. Another wrote a timestamp column with the wrong type. The answer key and the standard checks both stopped them at the schema. Every unit test passed.</p>" },
+      html: "<h3>Schema slip · Qwen · the unit tests missed it</h3><p>One try left an extra column. Another wrote a timestamp with the wrong type. The answer key and the standard checks stopped both. Every unit test passed.</p>" },
     { id: "dupes", name: "Duplicate records", n: "1 try", v: [1, 1, 1, 0],
-      html: "<h3>Duplicate records · DeepSeek, MERGE task · three checks noticed</h3><p>The table came out with 233,340 rows where 222,230 belonged: 11,110 duplicates. The answer key, the standard checks and two of the nine unit tests all failed it.</p>" }
+      html: "<h3>Duplicate records · DeepSeek, MERGE task · three checks noticed</h3><p>233,340 rows where 222,230 belonged: 11,110 duplicates. Three checks failed it.</p>" }
   ];
   var gates = $$("#gates .gate"), scT = [], scNow = "cheat", still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   $("#scPick").innerHTML = SC.map(function (c) { return '<button type="button" data-sc="' + c.id + '">' + c.name + " · " + c.n + "</button>"; }).join("") + '<button type="button" class="again" id="scAgain">↻ Run it again</button>';
@@ -735,24 +736,24 @@
 
   // ---- screen 5: what would you have picked?
   var DECS = [
-    { q: "Where does the answer key live?", c: "Outside a sealed sandbox, with judging done after the code has finished", n: "A flag column marking the trap rows, or a folder the code isn't told about",
-      why: "A flag column can be filtered on, and the AI's code runs as the same user as everything else, so a hidden folder isn't hidden. The cluster had no Docker, so I built the sandbox as a bwrap allowlist: nothing inside except what the job needs." },
-    { q: "Who audits the code?", c: "A model from a different family that never writes code", n: "One of the models that also writes the code",
-      why: "Models can favour their own family's output (Panickssery et al., NeurIPS 2024, shown on text tasks). Claude audits and never codes. It can only hold a try for my review, never pass or fail one." },
-    { q: "What do the spec cards say about the traps?", c: "Nothing. The full precedence rule, but no list of traps", n: "Telling the models where the traps are",
-      why: "Code that follows the rule handles every trap without knowing it exists. Naming them would turn 'does it keep the right records?' into 'can it follow a checklist?'" },
-    { q: "When is a MERGE judged?", c: "After every one of the 38 batches, plus a rerun of the last one", n: "Only the final table",
-      why: "End-only checking lets code buffer everything and fix it on the last day. Real users read the table every day, so it has to be right every day." },
-    { q: "What counts as a tie?", c: "The measured spread between repeats, with a 2% floor, locked before I read the results", n: "Deciding the margin after seeing the times",
-      why: "A margin chosen afterwards can be bent to favour either side. Inside the margin, less shuffle wins, the same rule the agent loop used." },
-    { q: "Can my baseline borrow the AI's ideas?", c: "No. It was frozen before any AI code ran at 50M rows", n: "Improving my code with tricks I saw the models use",
-      why: "Borrowing their ideas would make my baseline partly AI-written, and the comparison would stop meaning anything." },
-    { q: "Which tries get timed at full scale?", c: "The best try from every set of 8, all 36", n: "Only the tries that were fastest on the 500K sample",
-      why: "Scale changes the ranking. In one set, the try the loop picked at 500K lost at 50M to one it had passed over. Across all 36, 19 wins at 15M became 6 at 50M." },
-    { q: "How do you check a 50M-row table after every batch?", c: "Fingerprints, with the full comparison only on a mismatch", n: "Keeping the full row-by-row comparison",
-      why: "The old gate took 30.7 minutes on one 15M table. The fingerprint gate gave the same verdict on 12 test runs, including a planted bug that only changed town names, in 5.2." },
-    { q: "In what order do the runs go?", c: "Shuffled rounds with a fixed seed: every model once per round", n: "All of one model's runs, then the next",
-      why: "A slow spell on the shared machine then hits every model about equally, instead of landing on whichever model happened to be running." }
+    { q: "Where does the answer key live?", c: "Outside a sealed sandbox, judged after the code finishes", n: "A flag column, or a hidden folder",
+      why: "A flag column can be filtered on, and a hidden folder isn't hidden from code running as the same user." },
+    { q: "Who audits the code?", c: "A model from a different family that doesn't write the solution", n: "One of the models that writes the code",
+      why: "Models can favour their own family's work (Panickssery et al., NeurIPS 2024). The auditor can only hold a try for my review." },
+    { q: "What do the spec cards say about the traps?", c: "Nothing. The full rule, but no list of traps", n: "Telling the models where the traps are",
+      why: "Code that follows the rule handles every trap. Naming them would turn it into a checklist test." },
+    { q: "When is a MERGE judged?", c: "After each of the 38 batches, plus a rerun of the last", n: "Only the final table",
+      why: "End-only checking lets code fix everything on the last day. The table has to be right every day." },
+    { q: "What counts as a tie?", c: "The measured spread between repeats, locked before I read the results", n: "Choosing the margin after seeing the times",
+      why: "A margin chosen afterwards can be bent either way. Inside it, less shuffle wins." },
+    { q: "Can my baseline borrow the AI's ideas?", c: "No. Frozen before any AI code ran at 50M rows", n: "Borrowing tricks I saw the models use",
+      why: "Otherwise my baseline would be partly AI-written." },
+    { q: "Which tries get timed at full scale?", c: "The best try from every set of 8, all 36", n: "Only the fastest on the 500K sample",
+      why: "Scale changes the ranking: 19 wins at 15M rows became 6 at 50M." },
+    { q: "How do you check a 50M-row table after every batch?", c: "Fingerprints, with a full comparison only on a mismatch", n: "A full row-by-row comparison every time",
+      why: "Same verdict on 12 test runs, in 5.2 minutes instead of 30.7." },
+    { q: "In what order do the runs go?", c: "Shuffled rounds: every model once per round", n: "All of one model's runs, then the next",
+      why: "A slow spell on the shared machine then hits every model about equally." }
   ];
   $("#decs").innerHTML = DECS.map(function (d) {
     return '<div class="dec"><p class="q">' + d.q + '</p><dl><div><dt class="why">Chose</dt><dd>' + d.c + '</dd></div><div><dt class="no">Turned down</dt><dd>' + d.n + '</dd></div><div><dt>Why</dt><dd>' + d.why + "</dd></div></dl></div>";

@@ -1,0 +1,6 @@
+# Python packages the code imports. Java 11 and bwrap are system installs (see "How to run" in the README).
+pyspark==3.5.9
+delta-spark==3.3.3
+pyarrow==23.0.1      # data generator and its checks
+matplotlib==3.11.2   # analysis/make_figs.py only
+zstandard==0.26.0    # analysis/stage_spill.py only, to read compressed event logs
